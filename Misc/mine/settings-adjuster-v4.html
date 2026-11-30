@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="color-scheme" content="dark">
+<title>أداة ضبط إعدادات نادي البلياردو · V4</title>
+<style>
+:root{--bg:#080d18;--panel:#111c2d;--panel2:#17263b;--line:#35516e;--gold:#e7c56e;--text:#eff5ff;--muted:#a9bad0;--green:#48d6a0;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1a2c46 0,#080d18 65%);color:var(--text);font:14px/1.6 system-ui,"Segoe UI",Tahoma,Arial,sans-serif;min-height:100vh}
+.wrap{width:min(1120px,100%);margin:auto;padding:20px 16px 40px}.hero{border:1px solid #52708d;border-radius:18px;background:linear-gradient(140deg,#192d46,#101a2c);padding:20px;box-shadow:0 12px 35px #0006}.hero h1{margin:0;color:var(--gold);font-size:clamp(23px,4vw,34px)}.hero p{margin:7px 0 0;color:var(--muted)}
+.upload{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:17px;padding:13px;border:1px dashed #6d8cab;border-radius:13px;background:#0b1524}.filepick{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:10px;background:var(--gold);color:#19212c;font-weight:900;cursor:pointer}.filepick input{display:none}.filename{color:#dce8f5;overflow-wrap:anywhere}.note{font-size:12px;color:var(--muted)}
+.toolbar{position:sticky;top:0;z-index:5;display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 0;background:#080d18ed;backdrop-filter:blur(10px)}.toolbar input[type=search]{flex:1;min-width:180px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0e1a2b;color:var(--text);font:inherit}.btn{border:1px solid #597594;background:#1d3652;color:#f4f8ff;padding:10px 13px;border-radius:10px;font:inherit;font-weight:800;cursor:pointer}.btn.primary{background:var(--gold);border-color:var(--gold);color:#18202a}.btn:disabled{opacity:.4;cursor:not-allowed}
+.status{display:none;margin:12px 0;padding:12px 14px;border-radius:12px;border:1px solid #3d8b70;background:#102b28;color:#baf4d8}.status.err{border-color:#8d4b55;background:#351b25;color:#ffd0d0}
+.groups{display:grid;grid-template-columns:1fr;gap:13px;margin-top:12px}.group{border:1px solid var(--line);border-radius:15px;background:linear-gradient(150deg,#132238,#0e1929);overflow:hidden}.grouphead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;background:#1a2e46;border-bottom:1px solid #314d69}.grouphead h2{margin:0;color:var(--gold);font-size:16px}.grouphead small{color:#c1d0e1}.items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:11px}.item{min-width:0;border:1px solid #304963;border-radius:12px;background:#0d1929;padding:11px;display:flex;flex-direction:column;gap:9px}.itemtop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.itemname{font-weight:800;line-height:1.45;overflow-wrap:anywhere}.itemmeta{font-size:10px;color:#8ea6c0;direction:ltr;text-align:left;overflow-wrap:anywhere}.switches{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.switch{display:inline-flex;align-items:center;gap:6px;color:#d5e2f1;font-size:12px;cursor:pointer}.switch input{width:17px;height:17px;accent-color:var(--green)}.fixedbox{border-top:1px solid #263d55;padding-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}.fixedbox.applied{border-top-color:#48d6a0;background:linear-gradient(90deg,#102b28aa,transparent);border-radius:8px;padding:8px}.fixedbox.applied .hint{color:#9ce8c8}.item.applied-item{border-color:#397b68;box-shadow:inset 0 0 0 1px #285b4d}.valueeditor{width:100%;min-width:0;padding:8px 9px;border:1px solid #405d7a;border-radius:8px;background:#14253a;color:#fff;font:inherit;direction:auto}.valueeditor:disabled{opacity:.55}.hint{font-size:11px;color:var(--muted)}.section-controls{display:flex;align-items:center;gap:9px}.section-controls label{display:flex;gap:6px;align-items:center;font-size:12px;color:#eaf0fa}.section-controls input{accent-color:var(--green);width:17px;height:17px}.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:13px}
+.footer{display:none;margin-top:18px;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#111e30;color:var(--muted)}.footer strong{color:var(--gold)}
+@media(max-width:700px){.items{grid-template-columns:1fr}.wrap{padding:12px 10px 30px}.hero{padding:15px}.toolbar{top:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="hero">
+  <h1>⚙ أداة ضبط إعدادات نادي البلياردو</h1>
+  <p>اختر ملف اللعبة V15 أو أحدث نسخة متوافقة، وتحافظ النسخة المستخرجة على تبويبات الإعدادات مغلقة حتى تضغط على عنوان التبويب. تحكم بشكل مستقل في إظهار الإعداد أو إخفائه، وفي القيمة الأساسية التي تُفرض عند تشغيل اللعبة. يمكنك تعديل القيمة حتى لو كان سطر الإعداد مخفيًا؛ إخفاء السطر لا يلغي تطبيق القيمة.</p>
+  <div class="upload">
+   <label class="filepick">📂 اختيار ملف اللعبة V15<input id="gameFile" type="file" accept=".html,.htm,text/html"></label>
+   <span class="filename" id="fileName">لم يتم اختيار ملف بعد</span>
+   <span class="note">يُفضّل استخدام Billiard-Club-Pocket-Rail-organized-v15.html</span>
+  </div>
+ </header>
+ <div class="toolbar" id="toolbar">
+  <input id="search" type="search" placeholder="ابحث عن إعداد...">
+  <button class="btn" id="allShow">إظهار الكل</button>
+  <button class="btn" id="allHide">إخفاء الإعدادات</button>
+  <button class="btn" id="clearLocks">إلغاء تطبيق القيم</button>
+  <button class="btn primary" id="export">⬇ تصدير اللعبة المعدلة</button>
+ </div>
+ <div class="status" id="status"></div>
+ <main class="groups" id="groups"><div class="empty">اختر ملف V15 لعرض أقسام الإعدادات وعناصر التحكم فيها.</div></main>
+ <div class="footer" id="footer"><strong>مهم:</strong> إظهار الإعداد وإخفاؤه منفصل عن تطبيق قيمته الأساسية. يمكن تثبيت القيمة حتى عند إخفاء السطر أو القسم. عند فتح نسخة سبق تعديلها بهذه الأداة ستستعيد الأداة إعدادات الإخفاء والقيم المثبتة تلقائيًا. أزرار مثل «مباراة جديدة» و«إعادة ضبط المصنع» إجراءات تشغيلية؛ يمكن إظهارها أو إخفاؤها ولا تُفرض لها قيمة.</div>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const cfgMap={
+ s_mu:'mu',s_sx:'sx',s_vb:'vb',s_theme:'theme',s_theme_auto:'themeAuto',theme_swatches:'themePalette',s_sens:'sens',s_friction:'ballFriction',
+ s_kinetic_guides:'kineticGuides',s_hide_yellow_barrier:'hideYellowAfterCueBarrier',s_hide_white_barrier:'hideWhiteAfterCueBarrier',
+ s_guide_yrail:'guideYellowRail',s_guide_yball:'guideYellowBall',s_guide_yobstacle:'guideYellowObstacle',s_ghostball:'ghostBall',s_show_ghost_marker:'showGhostMarker',
+ s_guide_cue:'guideCueLen',s_guide_cue_obstacle:'guideCueObstaclePct',s_guide_cue_rail:'guideCueRailPct',s_guide_obj:'guideObjLen',s_guide_post:'guidePostLen',
+ s_wake:'wake',s_editor_grid:'editorGrid',s_editor_ball_arrows:'editorBallArrows',s_lk:'lock',s_lives:'startLives',s_maxmiss:'maxMiss',s_lv:'vsl',
+ s_career_tournament_mode:'careerTournamentMode',s_career_tournament_level:'careerTournamentLevel',s_frames_career:'framesCareer',s_frames_league:'framesLeague',s_frames_cup:'framesCup',s_frames_vs:'framesVsStages',
+ s_lang:'lang',s_name_ar:'nameAr',s_name_en:'nameEn',s_name_mode:'nameMode'
+};
+const labels={sblock_audio:'الصوت والاهتزاز',sblock_theme:'الثيمات',sblock_controls:'التحكم',sblock_guides:'مساعدات التصويب',sblock_display:'الشاشة',sblock_game:'إعدادات اللعب',sblock_frames:'نظام الفريمات',sblock_backup:'النسخ الاحتياطي',sblock_identity:'اللغة والأسماء'};
+const typeByKey={
+ mu:'bool',sx:'bool',vb:'bool',theme:'select',themeAuto:'bool',sens:'number',ballFriction:'number',kineticGuides:'bool',hideYellowAfterCueBarrier:'bool',hideWhiteAfterCueBarrier:'bool',guideYellowRail:'number',guideYellowBall:'number',guideYellowObstacle:'number',ghostBall:'bool',showGhostMarker:'bool',guideCueLen:'number',guideCueObstaclePct:'number',guideCueRailPct:'number',guideObjLen:'number',guidePostLen:'number',wake:'bool',editorGrid:'bool',editorBallArrows:'bool',lock:'bool',startLives:'select',maxMiss:'select',vsl:'select',careerTournamentMode:'select',careerTournamentLevel:'select',framesCareer:'select',framesLeague:'select',framesCup:'select',framesVsStages:'select',lang:'select',nameAr:'text',nameEn:'text',nameMode:'select',themePalette:'number'
+};
+const defaultCfg={vsl:3,mu:true,sx:true,vb:true,sens:1,guideCueLen:120,guideObjLen:15,guidePostLen:15,guideYellowRail:30,guideYellowBall:0,guideYellowObstacle:0,guideCueObstaclePct:15,guideCueRailPct:15,hideYellowAfterCueBarrier:true,hideWhiteAfterCueBarrier:true,ballFriction:100,ghostBall:false,showGhostMarker:true,kineticGuides:true,lock:true,lang:'ar',nameAr:'',nameEn:'',nameMode:'auto',theme:'classic',themePalette:0,themeAuto:true,startLives:3,maxMiss:3,wake:true,editorGrid:true,editorBallArrows:true,careerTournamentMode:'auto',careerTournamentLevel:4,framesCareer:3,framesLeague:3,framesCup:3,framesVsStages:3};
+let sourceText='',sourceName='',model=[];
+function note(msg,bad=false){const el=$('status');el.textContent=msg;el.className='status'+(bad?' err':'');el.style.display='block'}
+function cleanText(el){const c=el.cloneNode(true);c.querySelectorAll('input,select,textarea,button,i,b,.sl,small').forEach(n=>n.remove());return (c.textContent||'').replace(/\s+/g,' ').trim()}
+function rowVisible(node){return node.style.display!=='none'}
+function kindOfControl(control){if(!control)return 'action';if(control.tagName==='SELECT')return 'select';if(control.tagName==='TEXTAREA')return 'text';if(control.tagName==='INPUT'){if(control.type==='checkbox')return 'bool';if(control.type==='range'||control.type==='number')return 'number';if(control.type==='text')return 'text'}return 'action'}
+function getValueFromControl(control,kind){if(!control)return null;if(kind==='bool')return !!control.checked;if(kind==='number')return Number(control.value||0);return control.value}
+function getOptions(control){return control&&control.tagName==='SELECT'?[...control.options].map(o=>({value:o.value,label:(o.textContent||o.value).trim()})):[]}
+function extractSeed(text){let seed={...defaultCfg};const re=/window\.__LP_FULL_BACKUP__=(\{.*?\});try\{/gs;let m,last=null;while((m=re.exec(text))){try{last=JSON.parse(m[1])}catch{}}if(last&&last.lp6s){try{Object.assign(seed,JSON.parse(last.lp6s))}catch{}}return seed}
+function extractInjectedPatch(text){
+ const read=id=>{
+  const re=new RegExp(`<script\\s+id=[\"']${id}[\"']>([\\s\\S]*?)<\\/script>`,'i');
+  const m=text.match(re);if(!m)return null;
+  const code=m[1],start=code.lastIndexOf('})('),end=code.lastIndexOf(');');
+  if(start<0||end<=start)return null;
+  try{return JSON.parse(code.slice(start+3,end).trim())}catch(_){return null}
+ };
+ return read('settings-adjuster-runtime')||read('settings-adjuster-preload')||null;
+}
+function applyExistingPatch(sections,patch){
+ if(!patch||typeof patch!=='object')return;
+ const sectionMap=new Map((patch.sections||[]).map(s=>[s.id,s]));
+ for(const sec of sections){const old=sectionMap.get(sec.titleId);if(old&&typeof old.visible==='boolean')sec.visible=old.visible;}
+ const oldItems=Array.isArray(patch.items)?patch.items:[];
+ const used=new Set();
+ for(let si=0;si<sections.length;si++)for(const item of sections[si].items){
+  let old=oldItems.find((x,i)=>!used.has(i)&&x&&x.primaryId===item.primaryId);
+  if(!old&&item.targetIds.length)old=oldItems.find((x,i)=>!used.has(i)&&x&&Array.isArray(x.targetIds)&&x.targetIds.some(id=>item.targetIds.includes(id)));
+  if(old){const idx=oldItems.indexOf(old);used.add(idx);if(typeof old.visible==='boolean')item.visible=old.visible;if(old.locked)item.applyBase=true;}
+ }
+ const locks=patch.locks&&typeof patch.locks==='object'?patch.locks:{};
+ for(const sec of sections)for(const item of sec.items){
+  if(item.lockable&&Object.prototype.hasOwnProperty.call(locks,item.cfgKey)){item.value=locks[item.cfgKey];item.applyBase=true;}
+ }
+}
+function detectGameVersion(text){
+ const hasV15Reset=text.includes('__lp_factory_reset_v1')&&text.includes('s_new_game');
+ const hasV14Reset=text.includes('s_reset_first_run')&&text.includes('sblock_backup');
+ return hasV15Reset?'V15 أو أحدث':hasV14Reset?'V14 متوافقة':'نسخة متوافقة';
+}
+function candidateNodes(block){const out=[];for(const child of [...block.children]){if(child.classList.contains('settings-block-title'))continue;if(child.classList.contains('row')){out.push(child);continue}if(child.id==='theme_pal_box'){for(const n of [...child.children]){if(n.classList.contains('row')||n.classList.contains('ed-inline')||n.classList.contains('swrow'))out.push(n)}}}return out}
+function makeItem(node,index,seed){
+ const controls=[...node.querySelectorAll('input:not([type="file"]):not([type="hidden"]),select,textarea,button')];
+ const primary=controls.find(c=>c.matches('input,select,textarea'))||controls.find(c=>c.tagName==='BUTTON')||null;
+ const id=primary?.id || node.id || '';
+ let label=cleanText(node);
+ if(!label&&primary?.tagName==='BUTTON')label=primary.textContent.trim();
+ if(node.classList.contains('swrow'))label='لوحات الألوان وتخصيصها';
+ if(node.classList.contains('ed-inline')&&primary)label=primary.textContent.trim();
+ if(!label)label='إعداد '+(index+1);
+ const cfgKey=id?(cfgMap[id]||''):'';
+ const lockable=!!cfgKey;
+ const kind=lockable?(typeByKey[cfgKey]||kindOfControl(primary)):'action';
+ let value=lockable?(Object.prototype.hasOwnProperty.call(seed,cfgKey)?seed[cfgKey]:getValueFromControl(primary,kind)):null;
+ let min=primary?.hasAttribute('min')?Number(primary.min):undefined;
+ let max=primary?.hasAttribute('max')?Number(primary.max):undefined;
+ let step=primary?.hasAttribute('step')?Number(primary.step):1;
+ let options=getOptions(primary);
+ if(cfgKey==='themePalette')value=Number(seed.themePalette||0);
+ const targetIds=[...new Set([node.id,...[...node.querySelectorAll('[id]')].map(x=>x.id)].filter(Boolean))];
+ const primaryId=primary?.id||(cfgKey?node.id:'');
+ const extraButtonIds=controls.filter(c=>c.tagName==='BUTTON'&&c.id&&c.id!==primaryId).map(c=>c.id);
+ return {key:'item_'+index,label,nodeKind:node.classList.contains('ed-inline')?'ed-inline':node.classList.contains('swrow')?'swrow':'row',targetIds,primaryId,extraButtonIds,visible:rowVisible(node),lockable,cfgKey,kind,value,min,max,step,options,defaultValue:value,sourceTag:node.tagName.toLowerCase()};
+}
+function scanGame(text){
+ const doc=new DOMParser().parseFromString(text,'text/html');const root=doc.querySelector('#setcard');if(!root)throw new Error('لم أجد صفحة الإعدادات #setcard داخل الملف. تأكد أنك اخترت ملف اللعبة V15 الصحيح.');
+ const seed=extractSeed(text),existing=extractInjectedPatch(text);let n=0;const sections=[];
+ for(const block of root.querySelectorAll(':scope > .settings-block')){
+  const title=block.querySelector(':scope > .settings-block-title');if(!title)continue;
+  const items=[];let prev=null;
+  for(const node of candidateNodes(block)){
+   const controls=[...node.querySelectorAll('input:not([type="file"]):not([type="hidden"]),select,textarea,button')];
+   // Description-only row belongs to the preceding setting, so it can be hidden together with it.
+   if(node.classList.contains('row')&&!controls.length&&node.querySelector('small')&&prev){const extra=[...node.querySelectorAll('[id]')].map(x=>x.id).filter(Boolean);prev.targetIds=[...new Set([...prev.targetIds,...extra])];continue}
+   let item=makeItem(node,n++,seed);
+   // The palette index is a real persisted setting, even though the game renders it as swatches.
+   items.push(item);prev=item;
+  }
+  sections.push({titleId:title.id,title:labels[title.id]||title.textContent.trim(),visible:rowVisible(block),items});
+ }
+ if(!sections.length)throw new Error('لم أتمكن من قراءة أقسام الإعدادات في هذا الملف.');
+ applyExistingPatch(sections,existing);
+ return sections;
+}
+function createValueEditor(item){
+ let el;
+ if(item.kind==='bool'){
+  el=document.createElement('select');[['true','مفعّل'],['false','معطّل']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;el.appendChild(o)});el.value=String(!!item.value);
+ }else if(item.kind==='select'){
+  el=document.createElement('select');(item.options.length?item.options:[{value:String(item.value??''),label:String(item.value??'')}]).forEach(opt=>{const o=document.createElement('option');o.value=opt.value;o.textContent=opt.label;el.appendChild(o)});el.value=String(item.value??'');
+ }else if(item.kind==='text'){
+  el=document.createElement('input');el.type='text';el.value=String(item.value??'');el.maxLength=80;
+ }else{
+  el=document.createElement('input');el.type='number';el.value=String(item.value??0);el.step=Number.isFinite(item.step)&&item.step>0?item.step:1;if(Number.isFinite(item.min))el.min=item.min;if(Number.isFinite(item.max))el.max=item.max;
+  if(item.cfgKey==='themePalette'){el.min=0;el.max=30;el.step=1}
+ }
+ el.className='valueeditor';el.disabled=false;el.dataset.itemKey=item.key;return el;
+}
+function render(){
+ const host=$('groups');host.innerHTML='';let visibleCount=0;
+ for(const sec of model){
+  const card=document.createElement('section');card.className='group';card.dataset.section=sec.title;
+  const head=document.createElement('div');head.className='grouphead';const left=document.createElement('div');const h=document.createElement('h2');h.textContent=sec.title;const sm=document.createElement('small');sm.textContent=sec.items.length+' إعدادات';left.append(h,sm);
+  const controls=document.createElement('div');controls.className='section-controls';const lab=document.createElement('label');const chk=document.createElement('input');chk.type='checkbox';chk.checked=sec.visible;chk.addEventListener('change',()=>sec.visible=chk.checked);const txt=document.createElement('span');txt.textContent='إظهار القسم';lab.append(chk,txt);controls.append(lab);head.append(left,controls);card.append(head);
+  const items=document.createElement('div');items.className='items';
+  for(const item of sec.items){
+   visibleCount++;
+   const box=document.createElement('article');box.className='item'+(item.applyBase?' applied-item':'');box.dataset.label=(item.label+' '+(item.primaryId||'')+' '+item.targetIds.join(' ')).toLowerCase();
+   const top=document.createElement('div');top.className='itemtop';const name=document.createElement('div');name.className='itemname';name.textContent=item.label;const id=document.createElement('div');id.className='itemmeta';id.textContent=item.primaryId||item.targetIds.join(', ');top.append(name,id);box.append(top);
+   const sw=document.createElement('div');sw.className='switches';const visLab=document.createElement('label');visLab.className='switch';const vis=document.createElement('input');vis.type='checkbox';vis.checked=item.visible;vis.addEventListener('change',()=>item.visible=vis.checked);const visText=document.createElement('span');visText.textContent='إظهار هذا الإعداد';visLab.append(vis,visText);sw.append(visLab);
+   const lockLab=document.createElement('label');lockLab.className='switch';const lock=document.createElement('input');lock.type='checkbox';lock.disabled=!item.lockable;lock.checked=!!item.applyBase;lock.addEventListener('change',()=>{item.applyBase=lock.checked;item.lock=lock.checked;fixed.classList.toggle('applied',lock.checked);box.classList.toggle('applied-item',lock.checked)});const lockText=document.createElement('span');lockText.textContent='تطبيق القيمة الأساسية في اللعبة';lockLab.append(lock,lockText);sw.append(lockLab);box.append(sw);
+   const fixed=document.createElement('div');fixed.className='fixedbox'+(item.applyBase?' applied':'');const lockCaption=document.createElement('span');lockCaption.className='hint';lockCaption.textContent=item.lockable?'القيمة الأساسية — عدّلها حتى لو كان الإعداد مخفيًا':'عنصر إجراء — إظهار / إخفاء فقط';const editor=item.lockable?createValueEditor(item):document.createElement('div');if(!item.lockable){editor.className='hint';editor.textContent='لا توجد قيمة قابلة للتطبيق'}else editor.addEventListener('change',()=>{item.value=editor.type==='checkbox'?editor.checked:editor.value});fixed.append(lockCaption,editor);box.append(fixed);
+   items.append(box);item._el=box;item._vis=vis;item._lock=lock;item._editor=editor;
+  }
+  card.append(items);host.append(card);sec._el=card;sec._vis=chk;
+ }
+ $('toolbar').style.display='flex';$('footer').style.display='block';$('search').value='';$('allShow').disabled=false;$('allHide').disabled=false;
+ const version=detectGameVersion(sourceText),locked=model.reduce((n,s)=>n+s.items.filter(i=>i.applyBase).length,0),hidden=model.reduce((n,s)=>n+s.items.filter(i=>!i.visible).length,0);
+ note('تم التعرف على '+version+' · '+model.length+' أقسام · '+visibleCount+' عنصر · '+hidden+' مخفي · '+locked+' قيمة أساسية مطبقة.');
+}
+function parseEditorValue(item){const e=item._editor;if(item.kind==='bool')return e.value==='true';if(item.kind==='number'){const n=Number(e.value);if(!Number.isFinite(n))throw new Error('قيمة رقمية غير صحيحة في: '+item.label);if(e.min!==''&&n<Number(e.min))throw new Error('القيمة أقل من الحد الأدنى في: '+item.label);if(e.max!==''&&n>Number(e.max))throw new Error('القيمة أكبر من الحد الأعلى في: '+item.label);return n}return e.value}
+function buildPatch(){
+ const sections=[],items=[],locks={};
+ for(const sec of model){sections.push({id:sec.titleId,visible:!!sec.visible});for(const item of sec.items){items.push({visible:!!item.visible,targetIds:item.targetIds,primaryId:item.primaryId,nodeKind:item.nodeKind,extraButtonIds:item.extraButtonIds});if((item.applyBase||item.lock)&&item.lockable)locks[item.cfgKey]=parseEditorValue(item)}}
+ return {version:2,toolVersion:4,gameVersion:detectGameVersion(sourceText),sections,items,locks};
+}
+function scriptSafe(obj){return JSON.stringify(obj).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')}
+function inject(source,patch){
+ const preFn=`(function(C){\n  const K='lp6s', locks=C.locks||{};\n  const originalSet=Storage.prototype.setItem;\n  function merge(v){try{const o=JSON.parse(String(v));Object.assign(o,locks);return JSON.stringify(o)}catch(_){return v}}\n  Storage.prototype.setItem=function(k,v){return originalSet.call(this,k,k===K?merge(v):v)};\n  try{const current=JSON.parse(localStorage.getItem(K)||'{}');Object.assign(current,locks);originalSet.call(localStorage,K,JSON.stringify(current))}catch(_){}\n})(PATCH);`;
+ const runtimeFn=`(function(C){
+  function findNode(id){const el=document.getElementById(id);if(!el)return null;return el.closest('.row')||el.closest('.ed-inline')||el.closest('.swrow')||el}
+  function apply(){
+   (C.sections||[]).forEach(s=>{const t=document.getElementById(s.id);const b=t&&t.closest('.settings-block');if(b){if(s.visible)b.style.setProperty('display','flex','important');else b.style.setProperty('display','none','important')}});
+   (C.items||[]).forEach(it=>{const seen=new Set();(it.targetIds||[]).forEach(id=>{const n=findNode(id);if(!n||seen.has(n))return;seen.add(n);if(it.visible){
+       // Let the game's accordion CSS control visible rows. Do not force display:flex,
+       // otherwise the rows remain visible even while their tab is collapsed.
+       n.style.removeProperty('display');
+      }else n.style.setProperty('display','none','important')});
+    if(it.primaryId){const p=document.getElementById(it.primaryId);if(p){p.style.setProperty('visibility','visible','important');p.style.setProperty('pointer-events','auto','important')}}
+    if(it.locked&&it.primaryId){const p=document.getElementById(it.primaryId);if(p&&'disabled'in p)p.disabled=true;(it.extraButtonIds||[]).forEach(x=>{const q=document.getElementById(x);if(q&&'disabled'in q)q.disabled=true})}
+   });
+   const paletteLock=Object.prototype.hasOwnProperty.call(C.locks||{},'themePalette');if(paletteLock){const sw=document.getElementById('theme_swatches');if(sw){sw.style.pointerEvents='none';sw.setAttribute('aria-disabled','true')}}
+  }
+  try{for(const [k,v] of Object.entries(C.locks||{})){if(typeof cfg==='object'&&cfg){try{Object.defineProperty(cfg,k,{enumerable:true,configurable:false,get(){return v},set(_){}})}catch(_){}}}}catch(_){}
+  (C.items||[]).forEach(it=>{if(it.primaryId&&C.locks&&it.cfgKey in C.locks)it.locked=true});
+  // Always start with every settings accordion closed in the extracted game.
+  document.querySelectorAll('#set .settings-block.open').forEach(b=>b.classList.remove('open'));
+  apply();document.addEventListener('DOMContentLoaded',apply,{once:true});
+})(PATCH);`;
+ const pre='<script id="settings-adjuster-preload">'+preFn.replace('PATCH',scriptSafe(patch))+'<'+'/script>\n';
+ // Runtime lock metadata must include the configured mapping for each row.
+ const patchForRuntime={...patch,items:[]};
+ for(const sec of model)for(const item of sec.items){patchForRuntime.items.push({visible:item.visible,targetIds:item.targetIds,primaryId:item.primaryId,nodeKind:item.nodeKind,extraButtonIds:item.extraButtonIds,locked:!!((item.applyBase||item.lock)&&item.lockable),cfgKey:item.cfgKey||''})}
+ const finalRuntime='\n<script id="settings-adjuster-runtime">'+runtimeFn.replace('PATCH',scriptSafe(patchForRuntime))+'<'+'/script>\n';
+ let out=source.replace(/<script id="settings-adjuster-preload">[\s\S]*?<\/script>/g,'').replace(/<script id="settings-adjuster-runtime">[\s\S]*?<\/script>/g,'');
+ const marker=/<script>\s*const \$\s*=\s*id\s*=>\s*document\.getElementById\(id\)/;
+ if(!marker.test(out))throw new Error('لم أجد نقطة بدء كود اللعبة المتوافقة؛ لم يتم تعديل الملف.');
+ out=out.replace(marker,m=>pre+m);
+ if(!out.includes('</body>'))throw new Error('الملف لا يحتوي على نهاية body صالحة.');
+ out=out.replace('</body>',finalRuntime+'</body>');
+ return out;
+}
+$('gameFile').addEventListener('change',async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{sourceText=await file.text();sourceName=file.name;const lower=sourceName.toLowerCase();if(!lower.endsWith('.html')&&!lower.endsWith('.htm'))throw new Error('اختر ملف HTML للعبة.');model=scanGame(sourceText);$('fileName').textContent=sourceName+' · '+Math.round(file.size/1024)+' KB';render()}
+ catch(err){sourceText='';model=[];$('groups').innerHTML='<div class="empty">تعذر قراءة الإعدادات من الملف.</div>';$('toolbar').style.display='none';$('footer').style.display='none';note(err.message||'حدث خطأ أثناء قراءة الملف.',true)}
+});
+$('search').addEventListener('input',()=>{const q=$('search').value.trim().toLowerCase();document.querySelectorAll('.item').forEach(el=>el.style.display=!q||el.dataset.label.includes(q)?'flex':'none');document.querySelectorAll('.group').forEach(g=>{const any=[...g.querySelectorAll('.item')].some(x=>x.style.display!=='none');g.style.display=any?'block':'none'})});
+$('allShow').addEventListener('click',()=>{model.forEach(s=>{s.visible=true;s._vis.checked=true;s.items.forEach(i=>{i.visible=true;i._vis.checked=true;i._el.style.display='flex'})});document.querySelectorAll('.group').forEach(g=>g.style.display='block');note('تم إظهار جميع الأقسام والإعدادات. القيم الأساسية المطبقة لم تتغير.')});
+$('allHide').addEventListener('click',()=>{model.forEach(s=>{s.items.forEach(i=>{i.visible=false;i._vis.checked=false})})});
+$('clearLocks').addEventListener('click',()=>{model.forEach(s=>s.items.forEach(i=>{i.applyBase=false;i.lock=false;if(i._lock)i._lock.checked=false;if(i._el){i._el.classList.remove('applied-item');const f=i._el.querySelector('.fixedbox');if(f)f.classList.remove('applied')}}));note('تم إلغاء تطبيق كل القيم الأساسية. القيم المعروضة لم تُحذف، لكنها لن تُفرض على اللعبة عند التصدير.')});
+$('export').addEventListener('click',()=>{
+ try{if(!sourceText||!model.length)throw new Error('اختر ملف اللعبة أولًا.');const patch=buildPatch();const output=inject(sourceText,patch);const blob=new Blob([output],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');const base=sourceName.replace(/\.(html|htm)$/i,'');a.href=url;a.download=base+'-ضبط-الاعدادات.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);note('تم تصدير اللعبة مع إبقاء تبويبات الإعدادات مغلقة عند البداية. اضغط على عنوان أي تبويب لفتح إعداداته، مع الحفاظ على الإخفاء والقيم الأساسية.')}
+ catch(err){note(err.message||'تعذر تصدير الملف.',true)}
+});
+})();
+</script>
+</body>
+</html>

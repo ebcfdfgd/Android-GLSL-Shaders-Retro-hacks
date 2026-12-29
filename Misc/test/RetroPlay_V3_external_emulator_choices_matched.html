@@ -1,0 +1,2316 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0620"><meta name="application-name" content="RetroPlay — By Elsayed Mukhtar"><title>RetroPlay — By Elsayed Mukhtar</title>
+<script>
+/* V3 native bridge: keep Android system bars visible without legacy builder bridges. */
+(function keepAndroidSystemBarsVisible(){
+  function apply(){
+    if(!window.A)return;
+    try{if(typeof A.setBars==='function')A.setBars('show');}catch(e){}
+    try{if(typeof A.setBarColors==='function')A.setBarColors('#0b0620','#0b0620');}catch(e){}
+  }
+  apply();
+  window.addEventListener('pageshow',apply);
+  window.addEventListener('resume',apply);
+})();
+
+/* RetroPlay A bridge: persist all rh_* settings/library data in the app's native files area. */
+(function retroPlayANativePersistence(){
+  'use strict';
+  const A = window.A;
+  if (!A) return;
+  let root = '';
+  try { root = String(typeof A.root === 'function' ? (A.root() || '') : '').trim(); } catch(e) {}
+  root = root.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!root) return;
+  const dir = root + '/RetroPlay';
+  const file = dir + '/retroplay-state.json';
+  const native = window.__retroPlayNativeStore = { available:false, path:file, restored:false, lastError:'' };
+  const parse = value => {
+    if (typeof value === 'string') { try { return JSON.parse(value); } catch(e) { return null; } }
+    return value && typeof value === 'object' ? value : null;
+  };
+  const original = {
+    setItem: Storage.prototype.setItem,
+    removeItem: Storage.prototype.removeItem,
+    clear: Storage.prototype.clear
+  };
+  let restoring = true;
+  try {
+    if (typeof A.readText === 'function') {
+      const raw = A.readText(file);
+      if (raw && typeof raw.then !== 'function') {
+        const saved = parse(raw);
+        if (saved && saved.data && typeof saved.data === 'object') {
+          const savedKeys = new Set(Object.keys(saved.data));
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith('rh_') && !savedKeys.has(key)) original.removeItem.call(localStorage, key);
+          }
+          for (const [key,value] of Object.entries(saved.data)) {
+            if (key.startsWith('rh_') && typeof value === 'string') original.setItem.call(localStorage, key, value);
+          }
+          native.restored = true;
+        }
+      }
+    }
+  } catch(e) { native.lastError = String(e && e.message || e); }
+  restoring = false;
+
+  let timer = 0;
+  let writeQueue = Promise.resolve();
+  function snapshot(){
+    const data = {};
+    for (let i=0; i<localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('rh_')) data[key] = localStorage.getItem(key);
+    }
+    return JSON.stringify({ app:'RetroPlay', format:1, savedAt:Date.now(), data });
+  }
+  function saveNow(){
+    if (restoring || typeof A.writeText !== 'function') return;
+    const payload = snapshot();
+    writeQueue = writeQueue.then(async () => {
+      if (typeof A.mkdir === 'function') { try { await Promise.resolve(A.mkdir(dir)); } catch(e) {} }
+      return A.writeText(file, payload);
+    }).then(result => {
+      if (result === false) throw new Error('A.writeText returned false');
+      native.available = true;
+      native.lastError = '';
+    }).catch(error => { native.lastError = String(error && error.message || error); });
+  }
+  function schedule(){
+    if (restoring) return;
+    clearTimeout(timer);
+    timer = setTimeout(saveNow, 250);
+  }
+  Storage.prototype.setItem = function(key,value){
+    const result = original.setItem.call(this,key,value);
+    if (this === localStorage && String(key).startsWith('rh_')) schedule();
+    return result;
+  };
+  Storage.prototype.removeItem = function(key){
+    const result = original.removeItem.call(this,key);
+    if (this === localStorage && String(key).startsWith('rh_')) schedule();
+    return result;
+  };
+  Storage.prototype.clear = function(){
+    const result = original.clear.call(this);
+    if (this === localStorage) schedule();
+    return result;
+  };
+  window.__retroPlaySaveNative = saveNow;
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+  // First install: copy existing browser-side RetroPlay state into the native files area.
+  if (!native.restored) schedule();
+})();
+
+/* Route intent:// and emulator URLs through the Android bridge when it is present. */
+window.__retroPlayOpenUrl = function(url){
+  const target = String(url || '');
+  if (!target) return false;
+  try {
+    if (window.A && typeof A.openUrl === 'function') {
+      const result = A.openUrl(target);
+      if (result === false) window.location.href = target;
+      else if (result && typeof result.then === 'function') result.catch(() => { window.location.href = target; });
+      return true;
+    }
+  } catch(e) {}
+  window.location.href = target;
+  return true;
+};
+</script>
+<style>
+:root{--bg:#0b0620;--pn:#160c3a;--a:#00f0ff;--b:#ff2bd6;--y:#ffe14d;--t:#f4f0ff;--m:#9a8fc7;--card-min:130px;--view-mode:horizontal;--icon-zoom:100%;--ui-scale:1;box-sizing:border-box;color-scheme:dark}
+html{min-height:100%;scroll-padding-top:0}
+*{box-sizing:inherit}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--t);font-family:Tahoma,Arial,system-ui,sans-serif}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
+header{position:sticky;top:0;z-index:100;background:var(--bg);padding:12px 14px 10px}
+h1{font:400 clamp(13px,4.2vw,20px)/1.5 'Press Start 2P',monospace;margin:0 0 10px;color:var(--a);text-shadow:2px 2px 0 var(--b);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.brand-lockup{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.brand-name{display:block;font:inherit;color:var(--a);letter-spacing:-.4px}
+.brand-byline{display:block;font:900 11px/1.2 Tahoma,Arial,system-ui,sans-serif;color:var(--b);text-shadow:none;direction:ltr;letter-spacing:.25px;white-space:nowrap}
+.header-actions{display:flex;align-items:center;flex:none}
+.ib{background:var(--pn);border:2px solid var(--a);border-radius:8px;padding:4px 10px;font-size:18px;cursor:pointer;box-shadow:2px 2px 0 var(--b);margin-inline-start:6px}
+#q{width:100%;background:var(--pn);border:2px solid var(--m);border-radius:8px;padding:9px 12px;outline:none}
+#q:focus{border-color:var(--a)}
+#viewbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0 2px}
+.vb{background:var(--pn);border:2px solid var(--m);border-radius:6px;padding:5px 9px;font-weight:900;font-size:12px;cursor:pointer;color:var(--m);min-height:32px}
+.vb.on{border-color:var(--y);color:var(--y);box-shadow:0 0 8px var(--y)}
+#iz{flex:1;min-width:90px;accent-color:var(--a)}
+#izv{min-width:45px;text-align:center;color:var(--a);font-size:11px;direction:ltr}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none;background:var(--bg);position:relative;z-index:101}
+.ch{flex:none;background:transparent;border:2px solid var(--m);border-radius:6px;padding:5px 10px;font-weight:900;font-size:13px;cursor:pointer;color:var(--m)}
+.ch.on{border-color:var(--y);color:var(--y);box-shadow:0 0 10px var(--y)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--card-min) * var(--ui-scale,1)),1fr));gap:calc(16px * var(--ui-scale,1));padding:calc(8px * var(--ui-scale,1)) calc(14px * var(--ui-scale,1)) calc(40px * var(--ui-scale,1));position:relative;z-index:1}
+.cd{content-visibility:auto;contain-intrinsic-size:auto 230px;background:var(--pn);border:calc(3px * var(--ui-scale,1)) solid var(--c);box-shadow:calc(4px * var(--ui-scale,1)) calc(4px * var(--ui-scale,1)) 0 var(--c);border-radius:4px;padding:calc(8px * var(--ui-scale,1));cursor:pointer;display:flex;flex-direction:column;gap:calc(6px * var(--ui-scale,1));min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cd:active{transform:translate(calc(3px * var(--ui-scale,1)),calc(3px * var(--ui-scale,1)));box-shadow:calc(1px * var(--ui-scale,1)) calc(1px * var(--ui-scale,1)) 0 var(--c)}
+.cd.rp-press-pending{filter:brightness(1.06)}
+.cd.rp-long-pressed{outline:2px solid var(--y);outline-offset:2px}
+
+#grid.horizontal .cd{display:flex;flex-direction:column}
+#grid.horizontal .art{aspect-ratio:1}
+#grid.horizontal .art img.primary{width:100%;height:100%;object-fit:cover}
+#grid.list{grid-template-columns:1fr}
+#grid.list .cd{display:grid;grid-template-columns:calc(92px * var(--ui-scale,1)) 1fr;grid-template-rows:auto auto;column-gap:calc(12px * var(--ui-scale,1));align-items:center}
+#grid.list .art{grid-column:1;grid-row:1 / span 2;width:100%;height:calc(92px * var(--ui-scale,1));aspect-ratio:1}
+#grid.list .cd b{grid-column:2;align-self:end}
+#grid.list .bt{grid-column:2;align-self:start}
+#grid.list .art img.primary{width:100%;height:100%;object-fit:cover}
+#grid.list2{grid-template-columns:1fr}
+#grid.list2 .cd{display:flex;flex-direction:row;align-items:center;min-height:calc(48px * var(--ui-scale,1));padding:calc(8px * var(--ui-scale,1)) calc(10px * var(--ui-scale,1))}
+#grid.list2 .art{display:none}
+#grid.list2 .cd b{flex:1;min-height:auto;font-size:calc(15px * var(--ui-scale,1))}
+#grid.list2 .bt{margin-inline-start:auto}
+.art{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(8px * var(--ui-scale,1));background:linear-gradient(135deg,var(--c),#000 130%);position:relative;overflow:hidden}
+.art img.primary{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* Folder covers: use up to four child-game artworks as a compact collage. */
+.art.folder-collage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2px;padding:2px;background:#080614}
+.art.folder-collage img.folder-thumb{position:relative;inset:auto;width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;display:block}
+.art.folder-collage img.folder-thumb:only-child{grid-column:1 / -1;grid-row:1 / -1}
+.cd,.cd *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cd{touch-action:pan-y; -webkit-tap-highlight-color:transparent}
+
+.art span{font-size:calc(clamp(18px,6vw,26px) * var(--ui-scale,1));font-family:'Press Start 2P',monospace;font-weight:400;color:#fff;text-shadow:calc(3px * var(--ui-scale,1)) calc(3px * var(--ui-scale,1)) 0 rgba(0,0,0,.6)}
+.art i{position:absolute;bottom:0;inset-inline:0;text-align:center;font-size:calc(7px * var(--ui-scale,1));font-family:'Press Start 2P',monospace;font-weight:400;font-style:normal;background:#000b;padding:calc(4px * var(--ui-scale,1)) calc(2px * var(--ui-scale,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd b{font-size:calc(13px * var(--ui-scale,1));line-height:1.3;min-height:2.6em;overflow-wrap:anywhere}
+.bt{display:flex;justify-content:space-between}
+.bt button{background:none;border:0;font-size:calc(18px * var(--ui-scale,1));cursor:pointer;padding:calc(2px * var(--ui-scale,1)) calc(6px * var(--ui-scale,1))}
+.em{grid-column:1/-1;text-align:center;color:var(--m);padding:50px 10px;line-height:1.8}
+dialog{background:var(--pn);color:var(--t);border:3px solid var(--a);border-radius:10px;width:min(92vw,420px);padding:16px;z-index:60;max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(5,2,15,.8)}
+dialog h2{margin:0 0 6px;font-size:18px;color:var(--y);overflow-wrap:anywhere}
+label{display:block;font-size:13px;color:var(--m);margin:10px 0 4px}
+dialog input[type=text],dialog select{width:100%;background:var(--bg);border:2px solid var(--m);border-radius:6px;padding:8px;direction:ltr;text-align:left}
+dialog input[type=checkbox]{accent-color:var(--a)}
+dialog p{font-size:13px;color:var(--m);line-height:1.6;margin:8px 0}
+code{direction:ltr;display:block;background:var(--bg);padding:6px 8px;border-radius:6px;font-size:12px;word-break:break-all;color:var(--a);text-align:left}
+.row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.bn{flex:1;background:transparent;border:2px solid var(--a);border-radius:8px;padding:10px 12px;font-weight:900;cursor:pointer;box-shadow:0 0 10px #00f0ff55}
+.bn.p{background:var(--a);color:#000}
+.bn.k{border-color:var(--b);box-shadow:0 0 10px #ff2bd655}
+.bn.warn{border-color:var(--y);color:var(--y)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--y);color:#000;font-weight:900;padding:8px 16px;border-radius:8px;z-index:170;display:none;max-width:90vw;text-align:center}
+.fd{border-style:dashed}
+.fd .art span{font-size:calc(40px * var(--ui-scale,1))}
+#customInfo{font-size:12px;color:var(--a);margin-top:8px;line-height:1.6}
+#excludeRow{display:none;margin:12px 0 4px;color:var(--y);line-height:1.8;background:#0b0620;padding:10px;border:1px solid var(--y);border-radius:7px}
+#excludeRow label{display:flex;align-items:flex-start;gap:8px;margin:0;color:var(--y);font-size:14px}
+#excludeRow input{margin-top:5px;flex:none;width:18px;height:18px}
+.pathrow{display:flex;gap:7px;align-items:stretch}.pathrow input{flex:1;min-width:0}.pathrow button{flex:none;padding:7px 10px}
+.backup-row .bn{min-width:120px}
+#excludedManager{margin-top:12px;border-top:1px solid #9a8fc755;padding-top:8px}
+.excluded-entry{display:flex;gap:8px;align-items:center;margin:7px 0}
+.excluded-entry code{flex:1;min-width:0;overflow-wrap:anywhere}
+.excluded-entry button{flex:none}
+@media(max-width:420px){#grid.list .cd{grid-template-columns:calc(76px * var(--ui-scale,1)) 1fr}#grid.list .art{height:calc(76px * var(--ui-scale,1))}}
+/* Organized settings layout */
+#ds #splayer{width:100%;min-height:40px;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px;}
+#ds #pspPrefHint{font-size:12px;padding:8px 10px;background:#0b0620;border-inline-start:3px solid var(--b);border-radius:6px;}
+#ds #raV2CoreManager{margin:12px 0 0!important;padding:10px!important;border:1px solid #00f0ff55!important;border-radius:8px;background:#0b0620;}
+#ds #raV2CoreManager>label{margin-top:0;color:var(--y)!important;}
+
+#ds.settings-dialog{width:min(94vw,560px);padding:16px;}
+#ds.settings-dialog>h2{position:sticky;top:-16px;z-index:3;margin:-2px 0 12px;padding:4px 0 10px;background:var(--pn);border-bottom:1px solid #00f0ff55;}
+#ds .settings-section{margin:12px 0;padding:12px;border:1px solid #9a8fc766;border-radius:10px;background:rgba(11,6,32,.48);}
+#ds .settings-section-title{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:0 0 9px;border-bottom:1px solid #9a8fc744;color:var(--y);}
+#ds .settings-section-title>span{width:34px;height:34px;display:grid;place-items:center;border:1px solid #00f0ff77;border-radius:8px;background:#00f0ff0b;font-size:18px;flex:none;}
+#ds .settings-section-title strong{display:block;font-size:15px;line-height:1.35;color:var(--y);}
+#ds .settings-section-title small{display:block;margin-top:2px;font:10px/1.3 'Press Start 2P',monospace;color:var(--m);direction:ltr;text-align:start;}
+#ds .settings-section label{margin:10px 0 5px;color:#c4b9ec;font-size:13px;}
+#ds .settings-section input[type=text],#ds .settings-section select{min-height:40px;}
+#ds .settings-note{margin:9px 0 0;padding:9px 10px;background:#0b0620;border-inline-start:3px solid var(--a);border-radius:6px;color:var(--m);font-size:12px;line-height:1.7;}
+#ds .settings-section .row{margin-top:9px;}
+#ds .settings-actions{position:sticky;bottom:-16px;z-index:3;margin:12px -2px -2px;padding:12px 2px 2px;background:var(--pn);border-top:1px solid #9a8fc755;}
+#ds .settings-actions .bn{min-width:84px;padding:10px 8px;}
+#ds #excludedManager{margin-top:0;border-top:0;padding-top:0;}
+#ds #artDirStatus:empty{display:none;}
+@media(max-width:420px){#ds.settings-dialog{padding:12px;}#ds .settings-section{padding:10px;margin:10px 0;}#ds .settings-actions{bottom:-12px;}}
+
+
+
+#ds #raV2CoreManager{margin:12px 0 0;padding:10px;border:1px solid #00f0ff55;border-radius:8px;background:#0b0620;}
+#ds #raV2CoreManager>label{margin-top:0;color:var(--y)!important;}
+#ds #scustom{display:block;width:100%;min-height:90px;resize:vertical;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px;direction:ltr;text-align:left;font:12px/1.6 monospace;}
+#ds .settings-section textarea{max-width:100%;}
+
+/* Additive styling for the All Emu catalog and per-app launch profiles. */
+#ds #customPackageManager{margin:12px 0 0;padding:10px;border:1px solid #00f0ff55;border-radius:8px;background:#0b0620;}
+#ds #customPackageManager>label{margin-top:0;color:var(--y)!important;}
+#ds #customPackagesInput{display:block;width:100%;min-height:90px;resize:vertical;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px;direction:ltr;text-align:left;font:12px/1.6 monospace;}
+#ds #androidEmulatorCatalog{margin:12px 0;padding:10px;border:1px dashed #ff2bd6;border-radius:8px;}
+#ds #customPackageLaunchRow{max-height:190px;overflow-y:auto;align-content:flex-start;padding:6px;border:1px solid #9a8fc755;border-radius:8px;}
+#ds #customLaunchProfiles{display:flex;flex-direction:column;gap:10px;margin:12px 0;}
+#ds .custom-launch-profile{padding:10px;border:1px solid #9a8fc766;border-radius:8px;background:#0b0620;}
+#ds .custom-launch-profile-title{color:var(--a);font-weight:900;direction:ltr;text-align:left;overflow-wrap:anywhere;margin-bottom:8px;font-size:12px;}
+#ds .custom-launch-profile label{margin:7px 0 4px;}
+#ds .custom-launch-profile select,#ds .custom-launch-profile input{width:100%;min-height:38px;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:7px;direction:ltr;text-align:left;}
+#ds .custom-launch-profile .profile-fields{display:grid;grid-template-columns:1fr;gap:4px;margin-top:7px;}
+#ds .custom-launch-profile .profile-help{font-size:11px;line-height:1.6;color:var(--m);margin:6px 0 0;}
+
+#rpAFileBrowser{width:min(94vw,520px);max-height:88vh}
+#rpAFileBrowser #rpAEntries .bn{box-shadow:none;border-color:#9a8fc7;padding:9px 11px}
+#rpAFileBrowser #rpAPinned .bn{box-shadow:none;padding:8px 10px}
+#rpAFileBrowser code{white-space:normal;overflow-wrap:anywhere}
+</style></head><body>
+<header><h1 aria-label="RetroPlay — By Elsayed Mukhtar"><span class="brand-lockup"><span class="brand-name">RetroPlay</span><small class="brand-byline">By Elsayed Mukhtar</small></span><span class="header-actions"><button class="ib" id="bp" aria-label="Choose ROM folder">📁</button><button class="ib" id="bs" aria-label="Settings">⚙</button></span></h1>
+<input id="q" data-ip="q" placeholder="🔍 ابحث عن لعبة…">
+<div id="viewbar"><button class="vb on" id="vhor" data-i="hor">↔ أفقي</button><button class="vb" id="vlist">☷ List</button><button class="vb" id="vlist2">☰ List 2</button><button class="vb" id="zminus">−</button><input id="iz" type="range" min="55" max="140" step="5" value="100" title="زوم العناصر" data-it="izt"><button class="vb" id="zplus">+</button><span id="izv">100%</span><button class="vb" id="exitApp" type="button">✖ خروج من التطبيق</button></div>
+<div id="chips"></div></header>
+<div id="grid" class="horizontal"></div><div id="toast"></div>
+<dialog id="dl"><h2 id="lt"></h2><label data-i="lcore">الـ Core (النواة) لهذه المنصة</label><select id="lc"></select><label><input type="checkbox" id="lr"> <span data-i="lrem">تذكّر اختياري ولا تسأل مجددًا</span></label><p data-i="lpick">اختر إصدار RetroArch لتشغيل اللعبة:</p><div class="row"><button class="bn p" id="l32">RetroArch</button><button class="bn" id="lra32">RetroArch RA32</button><button class="bn k" id="l64">RetroArch 64-bit</button></div><div class="row"><button class="bn" id="lx" data-i="cancel">إلغاء</button></div></dialog>
+<dialog id="dc"><h2 id="ct">تخصيص اللعبة</h2><p id="cdesc">يمكنك تعيين Core وRetroArch مخصصين. إذا كان العنصر لعبة سيُستخدم هذا الإعداد عند التشغيل. وإذا كان فولدرًا سيرثه كل ما بداخله ما لم توجد لعبة بتخصيص خاص.</p><label data-i="ccore">النواة المخصصة Core</label><select id="cc"></select><label data-i="cra">RetroArch المخصص</label><select id="cp"><option value="default" data-i="cpdef">استخدم الاختيار العادي</option><option value="32">RetroArch</option><option value="ra32">RetroArch RA32 (32-bit)</option><option value="64">RetroArch 64-bit</option><option value="ppsspp" data-i="cppsp">PPSSPP (مجاني)</option><option value="gold" data-i="cpgold">PPSSPP Gold</option><option value="duckstation">DuckStation (PS1 فقط / PS1 only)</option><option value="custom" data-i="cpcus">حزمة مخصصة...</option></select><input type="text" id="cpx" data-ip="cpxph" placeholder="اسم حزمة RetroArch مثل com.retroarch.aarch64" style="display:none;margin-top:7px"><label id="cimgLabel">الصورة المخصصة / Custom image</label><button type="button" class="bn" id="cimgPick">🖼 اختيار صورة مخصصة</button><div id="cimgPreview" style="margin-top:8px"></div><div id="excludeRow"><label><input type="checkbox" id="excludeFolder"><span id="excludeText">استبعاد هذا المجلد وكل ما بداخله من القائمة</span></label><p id="excludeHint">لن تُحذف الملفات من الجهاز؛ سيتم إخفاؤها داخل RETROARCH LAUNCHER فقط.</p></div><div id="customInfo"></div>
+<section id="shortcutOptions" class="settings-section" style="display:none;margin-top:12px;padding:10px;border:1px solid var(--a);border-radius:9px">
+  <strong id="shortcutOptionsTitle">اختصار الشاشة الرئيسية</strong>
+  <label id="shortcutNameLabel" for="shortcutName">اسم الاختصار</label>
+  <input id="shortcutName" type="text" maxlength="80" placeholder="اسم اللعبة على الشاشة الرئيسية" style="width:100%;min-height:40px;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px">
+  <div class="row" style="margin-top:8px">
+    <button type="button" class="bn" id="shortcutIconPick">🖼 اختيار صورة الأيقونة</button>
+    <button type="button" class="bn warn" id="shortcutIconClear">إزالة الصورة</button>
+  </div>
+  <div id="shortcutIconPreview" style="margin:8px 0;min-height:8px"></div>
+  <button type="button" class="bn p" id="shortcutCreate">📌 إنشاء اختصار اللعبة</button>
+  <p id="shortcutHelp" style="font-size:11px;line-height:1.6;color:var(--m);margin:7px 0 0">اختر اسمًا وصورة، ثم أرسل الاختصار إلى شاشة Android الرئيسية.</p>
+</section>
+<div class="row"><button class="bn p" id="csave" data-i="csave">حفظ التخصيص</button><button class="bn warn" id="cclear" data-i="cclear">إزالة التخصيص</button><button class="bn" id="cx" data-i="cancel">إلغاء</button></div></dialog>
+<dialog id="ds" class="settings-dialog">
+<h2 data-i="settings">الإعدادات</h2>
+<section class="settings-section" id="settingsGeneral">
+  <div class="settings-section-title"><span>⚙️</span><div><strong>عام</strong><small>General</small></div></div>
+  <label>اللغة / Language</label>
+  <select id="sl"><option value="ar">العربية</option><option value="en">English</option></select>
+  <label data-i="spath">مسار المجلد العام على الجهاز</label>
+  <div class="pathrow"><input type="text" id="sr" placeholder="/storage/emulated/0/ROMs"></div>
+  <p class="settings-note" data-i="shelp">المسار هنا هو المسار الرئيسي الحقيقي. عند التشغيل يضيف البرنامج تلقائيًا أسماء المجلدات الفرعية واسم ملف اللعبة في النهاية.</p>
+  <div id="nativeFolderAccessBox" class="settings-note" style="margin-top:10px;padding:10px;border:1px solid var(--m);border-radius:8px">
+    <strong>تصفح ملفات الجهاز عبر جسر A / Browse device files with A</strong>
+    <p id="nativeFolderStatus" style="margin:7px 0;line-height:1.6">استخدم زر التصفح لإضافة مجلد ألعاب أو لتحديد مجلد صور.</p>
+    <div class="row" style="margin-top:8px">
+      <button class="bn" id="nativeFolderChoose" type="button">➕ إضافة مجلد ألعاب أساسي</button>
+    </div>
+  </div>
+</section>
+<section class="settings-section" id="settingsEmulators">
+  <div class="settings-section-title"><span>🎮</span><div><strong>إعدادات المحاكيات</strong><small>Emulator packages</small></div></div>
+  <label data-i="s32l">اسم حزمة RetroArch</label><input type="text" id="s32">
+  <label data-i="sra32l">اسم حزمة RetroArch RA32 (32-bit)</label><input type="text" id="sra32">
+  <label data-i="s64l">اسم حزمة RetroArch 64-bit</label><input type="text" id="s64">
+</section>
+<section class="settings-section" id="settingsArtwork">
+  <div class="settings-section-title"><span>🖼️</span><div><strong>صور الألعاب</strong><small>Artwork</small></div></div>
+  <label data-i="sart">مجلد صور الألعاب (اختياري)</label>
+  <div class="row"><button class="bn" id="pickArtDir" type="button" data-i="pickArt">📁 اختيار مجلد الصور</button><button class="bn warn" id="clearArtDir" type="button" data-i="clearArt">مسح مجلد الصور</button></div>
+  <p id="artDirStatus" class="settings-note" style="font-size:13px;line-height:1.6;color:var(--m)"></p>
+</section>
+<section class="settings-section" id="settingsFiles">
+  <div class="settings-section-title"><span>🗂️</span><div><strong>تنظيم الملفات</strong><small>File filtering</small></div></div>
+  <div id="excludedManager"></div>
+  <label for="excludedExtsInput">صيغ الملفات المستبعدة (افصل بينها بفاصلة) / Excluded file extensions</label>
+  <textarea id="excludedExtsInput" rows="3" spellcheck="false" placeholder="txt, nfo, xml, db, ini, log" style="width:100%;min-height:76px;resize:vertical;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px;direction:ltr;text-align:left;font:13px/1.6 monospace"></textarea>
+  <p id="excludedExtsHelp" class="settings-note">اكتب الامتدادات التي لا تريد ظهورها فقط، بدون نقطة أو مع نقطة، وافصل بينها بفاصلة. اترك الحقل فارغًا لإظهار كل الملفات غير الصورية.</p>
+</section>
+<section class="settings-section" id="settingsBackup">
+  <div class="settings-section-title"><span>💾</span><div><strong>النسخ الاحتياطي</strong><small>Backup & restore</small></div></div>
+  <label>النسخة الاحتياطية للإعدادات والتخصيصات / Settings backup</label>
+  <div class="row backup-row"><button class="bn" id="exportBackup" type="button">⬇ تصدير الإعدادات</button><button class="bn" id="importBackup" type="button">⬆ استيراد نسخة</button></div>
+</section>
+<div class="row settings-actions"><button class="bn p" id="sok" data-i="save">حفظ</button><button class="bn" id="sx" data-i="cancel">إلغاء</button><button class="bn" id="sa" data-i="ask">اسألني في كل مرة</button></div>
+</dialog>
+<dialog id="dh"><h2 data-i="dhT">لم يفتح التطبيق؟</h2><p data-i="dhP">بعض المتصفحات تمنع تشغيل لعبة محددة مباشرة. افتح RetroArch ثم حمّل اللعبة يدويًا:</p><code id="hr"></code><p>Core:</p><code id="hc"></code><div class="row"><button class="bn p" id="ho" data-i="dhO">افتح RetroArch فقط</button><button class="bn" id="hx" data-i="close">إغلاق</button></div></dialog>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TR={ar:{q:'🔍 ابحث عن لعبة…',hor:'↔ أفقي',izt:'زوم العناصر',lcore:'الـ Core (النواة) لهذه المنصة',lrem:'تذكّر اختياري ولا تسأل مجددًا',lpick:'اختر إصدار RetroArch لتشغيل اللعبة:',cancel:'إلغاء',cgame:'تخصيص اللعبة',cfolder:'تخصيص الفولدر',cdf:'تخصيص الفولدر ينتقل تلقائيًا إلى الألعاب الموجودة داخله. وإذا كانت لعبة لها تخصيص خاص بها فالأولوية لتخصيص اللعبة.',cdg:'تخصيص هذه اللعبة فقط. هذا الإعداد له الأولوية على أي تخصيص موجود للفولدر.',ccore:'النواة المخصصة Core',cra:'مشغّل اللعبة المخصص',cppsp:'PPSSPP (مجاني)',cpgold:'PPSSPP Gold',cpdef:'استخدم الاختيار العادي',cpcus:'حزمة مخصصة...',cpxph:'اسم حزمة RetroArch مثل com.retroarch.aarch64',csave:'حفظ التخصيص',cclear:'إزالة التخصيص',inh:'⚙ يوجد تخصيص موروث من فولدر أعلى. حفظ تخصيص هنا سيجعله أولوية لهذه اللعبة.',settings:'الإعدادات',sart:'مجلد صور الألعاب (اختياري)',pickArt:'📁 اختيار مجلد الصور',clearArt:'مسح مجلد الصور',artNone:'لم يتم اختيار مجلد صور — سيظل البرنامج يستخدم الصور المجاورة لملفات الألعاب.',artSet:'مجلد الصور المختار: {0}. الصورة المطابقة لاسم اللعبة ستُستخدم عند عدم وجود صورة بجوار ملف اللعبة.',artLoading:'جارٍ فهرسة صور المجلد المحدد…',artSaved:'✔ تم حفظ {0} صورة من مجلد الصور',artNoImages:'لم أجد صورًا في المجلد المحدد.',artFailed:'تعذرت قراءة الصور من المجلد المحدد.',artCleared:'تم مسح مجلد الصور.',spath:'مسار المجلد العام على الجهاز',s32l:'اسم حزمة RetroArch',sra32l:'اسم حزمة RetroArch RA32 (32-bit)',s64l:'اسم حزمة RetroArch 64-bit',shelp:'المسار هنا هو المسار الرئيسي الحقيقي. عند التشغيل يضيف البرنامج تلقائيًا جميع أسماء المجلدات الموجودة داخل المسار الرئيسي بالترتيب، ثم يضيف اسم الروم في النهاية.',save:'حفظ',ask:'اسألني في كل مرة',dhT:'لم يفتح التطبيق؟',dhP:'بعض المتصفحات تمنع تشغيل لعبة محددة مباشرة. افتح RetroArch ثم حمّل اللعبة يدويًا:',dhO:'افتح RetroArch فقط',close:'إغلاق',sug:'⭐ {0} — مقترح',nores:'لا توجد نتائج.',empty:'اضغط 📁 وتصفح مجلدات الجهاز من خلال جسر A V3. تُقرأ أغلفة الألعاب من A.readBase64 وتُستخدم الصور المطابقة لاسم اللعبة أو المجلد.',t_nofolder:'⚠ لم يتم حفظ المجلد',t_perm:'⚠ يحتاج التطبيق صلاحية قراءة المجلد',t_ref:'🖼 تحديث الصور…',t_nofiles:'⚠ لم يتم العثور على صور أو ملفات',t_refn:'🖼 تحديث الصور {0}/{1}',t_refd:'✔ تم تحديث {0} صورة',t_reff:'⚠ تعذر تحديث الصور',t_nogames:'لم أجد ألعابًا في هذا المجلد',t_prep:'🖼 تجهيز الصور {0}/{1}',t_done:'✔ {0} لعبة، {1} صورة',t_auto:'✔ تم تحديد مسار ROMs تلقائيًا',t_nofs:'⚠ ملء الشاشة غير مدعوم',t_needp:'⚠ أدخل المسار الرئيسي الحقيقي من الإعدادات',t_open:'🚀 جارٍ فتح RetroArch…',t_pkg:'⚠ اكتب اسم حزمة RetroArch',t_csv:'✔ تم حفظ التخصيص',t_crm:'✔ تمت إزالة التخصيص',t_saved:'✔ تم الحفظ',t_asknx:'سيُطلب منك اختيار الإصدار في كل مرة',t_scan:'جارٍ المسح…'},en:{q:'🔍 Search for a game…',hor:'↔ Horizontal',izt:'Zoom items',lcore:'Core for this platform',lrem:"Remember my choice and don't ask again",lpick:'Choose the RetroArch version to launch the game:',cancel:'Cancel',cgame:'Customize game',cfolder:'Customize folder',cdf:"A folder customization applies to games inside it. A game's own customization takes priority.",cdg:'Customization for this game only. It takes priority over any folder customization.',ccore:'Custom Core',cra:'Custom game player',cppsp:'PPSSPP (Free)',cpgold:'PPSSPP Gold',cpdef:'Use the default choice',cpcus:'Custom package...',cpxph:'RetroArch package name, e.g. com.retroarch.aarch64',csave:'Save customization',cclear:'Remove customization',inh:'⚙ A customization is inherited from a parent folder. Saving one here will take priority for this game.',settings:'Settings',sart:'Game artwork folder (optional)',pickArt:'📁 Choose artwork folder',clearArt:'Clear artwork folder',artNone:'No artwork folder selected — images next to game files will continue to be used.',artSet:'Artwork folder: {0}. A matching image will be used when no image is next to the game file.',artLoading:'Indexing images in the selected folder…',artSaved:'✔ Saved {0} artwork images',artNoImages:'No images were found in the selected folder.',artFailed:'Could not read images from the selected folder.',artCleared:'Artwork folder cleared.',spath:'Main ROMs folder path on the device',s32l:'RetroArch package name',sra32l:'RetroArch RA32 (32-bit) package name',s64l:'RetroArch 64-bit package name',shelp:'This is the real main path. When launching, the app appends the folders inside the main path, then the ROM file name.',save:'Save',ask:'Ask me every time',dhT:"App didn't open?",dhP:'Some browsers block launching a specific game directly. Open RetroArch, then load the game manually:',dhO:'Open RetroArch only',close:'Close',sug:'⭐ {0} — suggested',nores:'No results.',empty:'Tap 📁 to browse device folders through the A V3 bridge. Artwork is read with A.readBase64 and matched to game or folder names.',t_nofolder:'⚠ No folder saved',t_perm:'⚠ The app needs permission to read the folder',t_ref:'🖼 Refreshing images…',t_nofiles:'⚠ No images or files found',t_refn:'🖼 Refreshing images {0}/{1}',t_refd:'✔ {0} images refreshed',t_reff:"⚠ Couldn't refresh images",t_nogames:'No games found in this folder',t_prep:'🖼 Preparing images {0}/{1}',t_done:'✔ {0} games, {1} images',t_auto:'✔ ROMs path set automatically',t_nofs:"⚠ Fullscreen isn't supported",t_needp:'⚠ Enter the real main path in Settings',t_open:'🚀 Opening RetroArch…',t_pkg:'⚠ Enter the RetroArch package name',t_csv:'✔ Customization saved',t_crm:'✔ Customization removed',t_saved:'✔ Saved',t_asknx:'You will be asked to choose the version every time',t_scan:'Scanning…'}};
+let LNG='ar';const t=(k,...a)=>{let v=(TR[LNG]||TR.ar)[k];if(v===undefined)v=TR.ar[k];if(typeof v==='string')a.forEach((x,i)=>v=v.split('{'+i+'}').join(x));return v};
+const CORES=['2048','opera','atari800','bluemsx','bsnes','bsnes_hd_beta','bsnes2014','bsnes2014_accuracy','bsnes2014_balanced','bsnes2014_performance','bsnes_mercury','bsnes_mercury_accuracy','bsnes_mercury_balanced','bsnes_mercury_performance','cannonball','clownmdemu','daphne','dice','doublecherrygb','cap32','chailove','craft','crocods','desmume','desmume2015','dinothawr','dosbox_svn','dosbox_svn_ce','ecwolf','fbalpha2012','fbalpha2012_cps1','fbalpha2012_cps2','fbalpha2012_neogeo','fbneo','fceumm','fmsx','freechaf','freeintv','frodo','fuse','gambatte','gearboy','gearcoleco','gearsystem','genesis_plus_gx','genesis_plus_gx_wide','gme','handy','hatari','lutro','lowresnx','mame2000','mame2003','mame2003_plus','mame2010','mednafen_gba','mednafen_lynx','mednafen_ngp','mednafen_pce','mednafen_pce_fast','mednafen_pcfx','mednafen_psx','mednafen_psx_hw','mednafen_saturn','mednafen_supafaust','mednafen_supergrafx','mednafen_vb','mednafen_wswan','melonds','mesen','mesen-s','mgba','mrboom','mupen64plus_next_gles2','mupen64plus_next_gles3','nekop2','neocd','nestopia','np2kai','nxengine','o2em','openlara','pcsx_rearmed','play','pocketcdg','pokemini','prboom','prosystem','puae','px68k','quasi88','quicknes','flycast','race','reminiscence','rustynes','sameboy','scummvm','smsplus','snes9x','snes9x2005','snes9x2005_plus','chimerasnes','snes9x2010','squirreljme','stella2014','stella','tgbdual','theodore','tic80','tyrquake','uw8','uzem','vba_next','vbam','vecx','vemulator','vice_x128','vice_x64','vice_x64sc','vice_xcbm2','vice_xcbm5x0','vice_xpet','vice_xplus4','vice_xscpu64','vice_xvic','virtualjaguar','xrick','vitaquake2','yabause','yabasanshiro','x1'];
+const SYS=[[/coleco|colecovision/i,'gearcoleco'],[/snes|super.?nin|sfc|super.?fam/i,'snes9x'],[/\bnes\b|famicom|nintendo ent/i,'fceumm'],[/gba|advance/i,'mgba'],[/gbc|game.?boy|\bgb\b/i,'gambatte'],[/genesis|mega.?drive|\bmd\b|master.?sys|\bsms\b|game.?gear/i,'genesis_plus_gx'],[/psx|ps1|playstation|psone/i,'pcsx_rearmed'],[/n64|nintendo.?64/i,'mupen64plus_next_gles3'],[/arcade|mame|fbneo|neo.?geo|cps/i,'fbneo'],[/pce|pc.?engine|turbo/i,'mednafen_pce_fast'],[/\bnds\b|nintendo.?ds/i,'melonds'],[/2600|atari/i,'stella']];const guess=n=>{for(const[r,c]of SYS)if(r.test(n))return c;return''};
+const RX=/\.[^.]+$/i,IX=/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i;
+const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let L=ld('rh_lib',{root:'',rp:'',g:[]}),F=ld('rh_f',{}),CO=ld('rh_co',{}),RC=ld('rh_rc',{}),EXCLUDED=ld('rh_excluded_folders',{}),ST={p32:'com.retroarch',pra32:'com.retroarch.ra32',p64:'com.retroarch.aarch64',rem:'',view:'horizontal',iconZoom:100,autoPath:'',autoPathSource:'',lang:'ar',...ld('rh_st',{})},q='',IMG={},ART_IMG={},CUSTOM_IMG={},CUSTOM_IMG_PATHS=ld('rh_custom_img_paths',{}),SHORTCUT_PREFS=ld('rh_shortcut_prefs',{}),cur,tm,lastPkg,cwd=ld('rh_cwd',''),fav=0,longPressTimer=0,longPressFired=false,pressTarget=null;LNG=ST.lang==='en'?'en':'ar';
+try{localStorage.removeItem('rh_custom_img')}catch(e){} // Legacy blob URLs are not persistent; V3 file paths are authoritative.
+// Blank means show every non-image file. Users can exclude extensions in Settings.
+function getExcludedExtensions(){
+  const raw=ST&&typeof ST.excludedExts==='string'?ST.excludedExts:'';
+  return new Set(raw.toLowerCase().split(/[\s,;|]+/).map(x=>x.trim().replace(/^\.+/,'' )).filter(Boolean));
+}
+function isExcludedExtension(name){
+  const base=String(name||'').split('/').pop().split('\\').pop();
+  const m=base.match(/\.([^.]+)$/);if(!m)return false;
+  return getExcludedExtensions().has(m[1].toLowerCase());
+}
+function isRomFile(name){return !IX.test(String(name||''))&&!isExcludedExtension(name);}
+if(!EXCLUDED||typeof EXCLUDED!=='object'||Array.isArray(EXCLUDED))EXCLUDED={};
+const COL=['#e60012','#7b5ea7','#6a8f0f','#4b3fb8','#1a73e8','#8a8f98','#2e9e4f','#ff9800','#d81b60','#00897b'];const sysCol=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%COL.length;return COL[h]};const ini=t=>t.split(/\s+/).map(w=>w[0]||'').join('').slice(0,3).toUpperCase()||'?';
+const isExcludedPath=path=>{const p=String(path||'').replace(/\/+$/,'');return Object.keys(EXCLUDED).some(folder=>EXCLUDED[folder]&&(p===folder||p.startsWith(folder+'/')))};
+const visibleParent=path=>{let p=String(path||'');while(p&&isExcludedPath(p)){const slash=p.lastIndexOf('/');p=slash>=0?p.slice(0,slash):''}return p||L.root||''};
+let DB;const db=()=>DB||(DB=new Promise((res,rej)=>{
+  const r=indexedDB.open('rh',4);
+  r.onupgradeneeded=()=>{
+    const d=r.result;
+    if(!d.objectStoreNames.contains('img'))d.createObjectStore('img');
+    // Drop legacy File System Access handle stores. Android A-bridge paths are authoritative now.
+    if(d.objectStoreNames.contains('handles'))d.deleteObjectStore('handles');
+    if(d.objectStoreNames.contains('artimg'))d.deleteObjectStore('artimg');
+  };
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('IndexedDB open failed'));
+}));
+async function idb(m,fn,store='img'){
+  try{const d=await db();return await new Promise((res,rej)=>{
+    const tr=d.transaction(store,m),r=fn(tr.objectStore(store));
+    tr.oncomplete=()=>res(r&&r.result);tr.onerror=()=>rej(tr.error||new Error('IndexedDB transaction failed'));
+    tr.onabort=()=>rej(tr.error||new Error('IndexedDB transaction aborted'));
+  })}catch(e){return null}
+}
+function imageMime(path){
+  const ext=(String(path||'').match(/\.([^.\/]+)$/)||[])[1]?.toLowerCase()||'';
+  return ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',bmp:'image/bmp',avif:'image/avif',svg:'image/svg+xml'})[ext]||'application/octet-stream';
+}
+async function readNativeBlob(path){
+  if(!window.A||typeof A.readBase64!=='function')throw new Error('A.readBase64 is unavailable');
+  const raw=await Promise.resolve(A.readBase64(String(path||'')));
+  if(typeof raw!=='string'||!raw.trim())throw new Error('A.readBase64 returned empty data');
+  if(/^data:/i.test(raw)){
+    const response=await fetch(raw);if(!response.ok)throw new Error('Could not decode image data');return await response.blob();
+  }
+  const base64=raw.replace(/^base64,/i,'').replace(/\s+/g,'');
+  const binary=atob(base64),chunks=[],size=32768;
+  for(let i=0;i<binary.length;i+=size){const part=binary.slice(i,i+size),bytes=new Uint8Array(part.length);for(let j=0;j<part.length;j++)bytes[j]=part.charCodeAt(j);chunks.push(bytes)}
+  return new Blob(chunks,{type:imageMime(path)});
+}
+async function thumbNativePath(path){
+  const source=await readNativeBlob(path);
+  try{
+    const bitmap=await createImageBitmap(source,{resizeWidth:220});
+    const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas unavailable');ctx.drawImage(bitmap,0,0);bitmap.close&&bitmap.close();
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Thumbnail encode failed')),'image/webp',.78));
+  }catch(e){return source}
+}
+async function nativeImageUrl(path){
+  const blob=await readNativeBlob(path);
+  return URL.createObjectURL(blob);
+}
+async function loadImgs(){
+  const k=await idb('readonly',store=>store.getAllKeys()),v=await idb('readonly',store=>store.getAll());
+  if(k&&v)k.forEach((key,i)=>{try{if(IMG[key])URL.revokeObjectURL(IMG[key]);IMG[key]=URL.createObjectURL(v[i])}catch(e){}});
+  const jobs=[];
+  for(const [key,path] of Object.entries(ST.artworkFiles||{}))if(typeof path==='string'&&path.startsWith('/'))jobs.push({key,path,target:ART_IMG});
+  for(const [key,path] of Object.entries(CUSTOM_IMG_PATHS||{}))if(typeof path==='string'&&path.startsWith('/'))jobs.push({key,path,target:CUSTOM_IMG});
+  let cursor=0;
+  const worker=async()=>{while(true){const index=cursor++;if(index>=jobs.length)return;const job=jobs[index];try{job.target[job.key]=await nativeImageUrl(job.path)}catch(e){console.warn('Image read failed',job.path,e)}}};
+  await Promise.all(Array.from({length:Math.min(4,jobs.length)},worker));
+  render();
+}
+const cleanNativePath=p=>{if(!p)return'';if(typeof p==='object')p=p.path||p.fullPath||p.nativePath||p.filePath||p.absolutePath||'';if(typeof p!=='string')return'';p=p.trim().replace(/\\/g,'/').replace(/\/+/g,'/');if(/^file:\/\//i.test(p))p=p.replace(/^file:\/\//i,'');if(/^content:\/\//i.test(p))return'';return p.startsWith('/')?p.replace(/\/$/,''):''};
+const saveAutoPath=(p,source='Android A bridge')=>{p=cleanNativePath(p);if(!p)return false;ST.autoPath=p;ST.autoPathSource=source;L.rp=p;try{localStorage.setItem('rh_main_rom_path',normalizeMainPath(p))}catch(e){}sv('rh_lib',L);sv('rh_st',ST);return true};
+const imageBaseName=name=>String(name||'').replace(/\.[^.]+$/,'');
+const artworkKey=name=>String(name||'').replace(/\\/g,'/').split('/').pop().trim().replace(/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i,'').toLowerCase();
+const imageExtensionRank=name=>{const e=(String(name||'').match(/\.([^.]+)$/)||[])[1]?.toLowerCase();return ({png:0,jpg:1,jpeg:1,webp:2,gif:3,bmp:4,avif:5,svg:6})[e]??20};
+const preferImageRecord=(oldItem,newItem)=>!oldItem||imageExtensionRank(newItem.path||newItem.name)<imageExtensionRank(oldItem.path||oldItem.name)?newItem:oldItem;
+async function scan(items,nativePath=''){
+  if(nativePath)saveAutoPath(nativePath,'Android');
+  if(!items||!items.length){toast(t('t_nogames'));return}
+  const root=items[0].path.includes('/')?items[0].path.split('/')[0]:'',roms=[],ib={},ig={},ib1={},ig1={};
+  items.forEach(it=>{
+    const p=it.path.split('/'),name=p[p.length-1],title=name.replace(/\.[^.]+$/,''),dir=p.slice(0,-1).join('/'),k=title.toLowerCase();
+    if(!IX.test(name)){
+      roms.push({t:title,p:it.path,dir,x:(name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'',f:it.f,h:it.h,uri:it.uri||'',native:!!it.native});
+    }else if(IX.test(name)){
+      const base=imageBaseName(name),exact=base.toLowerCase();
+      ib[dir+'|'+exact]=preferImageRecord(ib[dir+'|'+exact],it);ig[exact]=preferImageRecord(ig[exact],it);
+      if(/1$/i.test(base)){
+        const clean=base.slice(0,-1).toLowerCase();
+        if(clean){ib1[dir+'|'+clean]=preferImageRecord(ib1[dir+'|'+clean],it);ig1[clean]=preferImageRecord(ig1[clean],it)}
+      }
+    }
+  });
+  const seen=new Set(),g=roms.filter(r=>{const k=r.p.toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.t.localeCompare(b.t)||a.p.localeCompare(b.p)).map(r=>({t:r.t,p:r.p,uri:r.uri||'',native:!!r.native}));
+  if(!g.length){toast(t('t_nogames'));return}
+  const dirs=new Set(),todo=[];
+  g.forEach(x=>{
+    const sg=x.p.split('/').slice(0,-1);for(let i=2;i<=sg.length;i++)dirs.add(sg.slice(0,i).join('/'));
+    const d=sg.join('/'),k=x.t.toLowerCase(),a=ib[d+'|'+k]||ig[k],b=ib1[d+'|'+k]||ig1[k];
+    if(a)todo.push([x.p,a]);if(b)todo.push([x.p+'|1',b]);
+  });
+  dirs.forEach(d=>{
+    const sg=d.split('/'),n=sg[sg.length-1].toLowerCase(),par=sg.slice(0,-1).join('/'),a=ib[par+'|'+n]||ib[d+'|'+n]||ig[n],b=ib1[par+'|'+n]||ib1[d+'|'+n]||ig1[n];
+    if(a)todo.push(['d:'+d,a]);if(b)todo.push(['d:'+d+'|1',b]);
+  });
+  const nw=L.root!==root;L={root,rp:nw||!L.rp?'':L.rp,g};if(ST.autoPath)L.rp=ST.autoPath;sv('rh_lib',L);cwd=root;sv('rh_cwd',cwd);
+  Object.values(IMG).forEach(URL.revokeObjectURL);IMG={};await idb('readwrite',s=>s.clear(),'img');render();
+  const uniqueTodo=[...new Map(todo.map(pair=>[pair[0],pair])).values()];
+  let n=0,nextImage=0;
+  const imageWorker=async()=>{
+    while(true){
+      const index=nextImage++;if(index>=uniqueTodo.length)return;
+      const [key,it]=uniqueTodo[index];
+      try{
+        const path=it&&it.absolutePath;
+        if(path){const blob=await thumbNativePath(path);if(blob){await idb('readwrite',store=>store.put(blob,key),'img');if(IMG[key])URL.revokeObjectURL(IMG[key]);IMG[key]=URL.createObjectURL(blob)}}
+      }catch(error){console.warn('Could not load artwork via A.readBase64:',it&&it.absolutePath,error)}
+      n++;
+      if(n%16===0){toast(t('t_prep',n,uniqueTodo.length),900,false);render()}
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(4,uniqueTodo.length)},imageWorker));
+  render();toast(t('t_done',g.filter(x=>isRomFile(x.p)).length,n));if(nw&&!ST.autoPath)openSet();
+}
+function getImage(k,second=false){return IMG[second?k+'|1':k]||''}
+// Artwork lookup order: item-specific image first; games may inherit a nearby parent-folder cover.
+function getArtImage(name){return ART_IMG[artworkKey(name)]||'';}
+function getGameOwnImage(game){
+  if(!game)return'';
+  return CUSTOM_IMG[game.p]||getImage(game.p)||getArtImage(game.t)||'';
+}
+function getFolderOwnImage(path,name){
+  const key='d:'+String(path||'').replace(/\/$/,'');
+  return CUSTOM_IMG[key]||getImage(key)||getArtImage(name||String(path||'').split('/').pop())||'';
+}
+function getGameDisplayImage(game){
+  const own=getGameOwnImage(game);if(own)return own;
+  const parts=String(game&&game.p||'').split('/').filter(Boolean);
+  // The first path component is the library/base root. Do not inherit its cover for every game.
+  // Start with the immediate parent, then walk upward, stopping before the library root.
+  for(let i=parts.length-1;i>=2;i--){
+    const folder=parts.slice(0,i).join('/');
+    const image=getFolderOwnImage(folder,parts[i-1]);
+    if(image)return image;
+  }
+  return'';
+}
+function getFolderCollageImages(folderPath){
+  const prefix=String(folderPath||'').replace(/\/$/,'')+'/',seen=new Set(),images=[];
+  const children=(Array.isArray(L.g)?L.g:[])
+    .filter(game=>game&&isRomFile(game.p)&&game.p.startsWith(prefix)&&!isExcludedPath(game.p))
+    .sort((a,b)=>String(a.p).localeCompare(String(b.p)));
+  for(const game of children){
+    const image=getGameOwnImage(game);
+    if(image&&!seen.has(image)){seen.add(image);images.push(image);if(images.length===4)break;}
+  }
+  return images;
+}
+function render(){
+  if(cwd&&!L.g.some(g=>isRomFile(g.p)&&g.p.startsWith(cwd+'/')))cwd=L.root;
+  if(cwd&&isExcludedPath(cwd)){cwd=visibleParent(cwd);sv('rh_cwd',cwd)}
+  const pre=cwd?cwd+'/':'',atRoot=!cwd||cwd===L.root;let fo=[],ga=[];
+  if(q||fav){
+    ga=L.g.map((g,i)=>({...g,i})).filter(g=>isRomFile(g.p)&&!isExcludedPath(g.p)&&(!fav||F[g.p])&&(!q||g.t.toLowerCase().includes(q))&&(!q||atRoot||g.p.startsWith(pre)));
+  }else{
+    const m={};
+    L.g.forEach((g,i)=>{
+      if(!isRomFile(g.p)||isExcludedPath(g.p)||!g.p.startsWith(pre))return;
+      const rs=g.p.slice(pre.length),k=rs.indexOf('/');
+      if(k<0)ga.push({...g,i});
+      else{const n=rs.slice(0,k),folderPath=pre+n;if(!isExcludedPath(folderPath))m[n]=(m[n]||0)+1}
+    });
+    fo=Object.keys(m).sort((a,b)=>a.localeCompare(b)).map(n=>({n,c:m[n]}));
+  }
+  $('chips').innerHTML=(cwd?'<button class="ch" data-up="1">⬅</button>':'')+`<button class="ch${fav?' on':''}" data-fav="1">⭐</button>`+(cwd?cwd.split('/').map((x,i,arr)=>`<button class="ch${i===arr.length-1?' on':''}" data-cd="${esc(arr.slice(0,i+1).join('/'))}">${esc(x)}</button>`).join(''):'');
+  const folderCards=fo.map(f=>{
+    const d=pre+f.n,k='d:'+d,im=getFolderOwnImage(d,f.n),collage=im?[]:getFolderCollageImages(d),custom=!!RC[k],excluded=!!EXCLUDED[d];
+    const artwork=im?`<img class="primary" src="${im}" loading="lazy" alt="">`:collage.length?collage.map(src=>`<img class="folder-thumb" src="${src}" loading="lazy" alt="">`).join(''):'<span>📁</span>';
+    return `<div class="cd fd" data-d="${esc(d)}" style="--c:${sysCol(f.n)}"><div class="art${collage.length?' folder-collage':''}">${artwork}<i>${f.c} 🎮${custom?' • ⚙':''}${excluded?' • 🚫':''}</i></div><b>${esc(f.n)}</b></div>`;
+  }).join('');
+  const gameCards=ga.map(g=>{
+    const im=getGameDisplayImage(g),custom=!!RC[g.p]||!!findCustom(g.p);
+    return `<div class="cd" data-i="${g.i}" style="--c:${sysCol(sysOf(g.p))}"><div class="art">${im?`<img class="primary" src="${im}" loading="lazy" alt="">`:`<span>${esc(ini(g.t))}</span>`}<i>${esc(sysOf(g.p))}${custom?' • ⚙':''}</i></div><b>${esc(g.t)}</b><div class="bt"><button type="button" data-fv="${g.i}" aria-label="${LNG==='en'?'Favorite':'مفضلة'}">${F[g.p]?'⭐':'☆'}</button><button type="button" data-pin="${g.i}" title="${LNG==='en'?'Add to Android launcher':'إضافة إلى شاشة Android الرئيسية'}" aria-label="${LNG==='en'?'Add game shortcut':'إنشاء اختصار للعبة'}">📌</button></div></div>`;
+  }).join('');
+  $('grid').innerHTML=fo.length+ga.length?folderCards+gameCards:`<p class="em">${L.g.length?t('nores'):t('empty')}</p>`;
+}
+function toast(m,duration=2600,native=true){const el=$('toast');el.textContent=m;el.style.display='block';clearTimeout(el.h);el.h=setTimeout(()=>{el.style.display='none'},Math.max(400,Number(duration)||2600));if(native){try{if(window.A&&typeof A.toast==='function')A.toast(String(m))}catch(e){}}}
+function applyView(){let mode=ST.view;if(mode==='vertical')mode='horizontal';if(!['horizontal','list','list2'].includes(mode))mode='horizontal';const z=Math.max(55,Math.min(140,Number(ST.iconZoom)||100));ST.view=mode;ST.iconZoom=z;$('grid').classList.toggle('horizontal',mode==='horizontal');$('grid').classList.toggle('list',mode==='list');$('grid').classList.toggle('list2',mode==='list2');$('vhor').classList.toggle('on',mode==='horizontal');$('vlist').classList.toggle('on',mode==='list');$('vlist2').classList.toggle('on',mode==='list2');$('iz').value=z;$('izv').textContent=z+'%';document.documentElement.style.setProperty('--icon-zoom',z+'%');document.documentElement.style.setProperty('--icon-zoom-num',(z/100).toFixed(2));document.documentElement.style.setProperty('--ui-scale',(z/100).toFixed(2));sv('rh_st',ST)}
+function setView(v){ST.view=v;applyView()}function setIconZoom(v){ST.iconZoom=Number(v);applyView()}$('vhor').onclick=()=>setView('horizontal');$('vlist').onclick=()=>setView('list');$('vlist2').onclick=()=>setView('list2');$('iz').oninput=e=>setIconZoom(e.target.value);$('zminus').onclick=()=>setIconZoom(Math.max(55,(Number(ST.iconZoom)||100)-5));$('zplus').onclick=()=>setIconZoom(Math.min(140,(Number(ST.iconZoom)||100)+5));
+const base=p=>`intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${p}`;
+function findCustom(path){const parts=String(path||'').split('/');for(let i=parts.length-1;i>=1;i--){const folder=parts.slice(0,i).join('/'),k='d:'+folder;if(RC[k])return RC[k]}return null}function effectiveCustom(path){return RC[path]||findCustom(path)||null}function packageFor(custom){if(!custom||custom.pkgMode==='default')return null;if(custom.pkgMode==='32')return ST.p32;if(custom.pkgMode==='ra32')return ST.pra32;if(custom.pkgMode==='64')return ST.p64;if(custom.pkgMode==='custom')return custom.pkg||null;return null}
+function launch(g,pkg,core){lastPkg=pkg;const savedPath=getMainPath();if(savedPath){L.rp=savedPath;ST.autoPath=savedPath;sv('rh_lib',L);sv('rh_st',ST)}const e=encodeURIComponent,rom=buildRomPath(g);if(!rom){toast(t('t_needp'));openSet();return}const extras={ROM:rom,LIBRETRO:`/data/data/${pkg}/cores/${core}_libretro_android.so`,CONFIGFILE:`/storage/emulated/0/Android/data/${pkg}/files/retroarch.cfg`};const u=`${base(pkg)};component=${pkg}/com.retroarch.browser.retroactivity.RetroActivityFuture;S.ROM=${e(rom)};S.LIBRETRO=${e(extras.LIBRETRO)};S.CONFIGFILE=${e(extras.CONFIGFILE)};end`;toast(t('t_open'),1200,false);clearTimeout(tm);tm=setTimeout(()=>{if(!document.hidden){$('hr').textContent=rom;$('hc').textContent=core+'_libretro_android.so';$('dh').showModal()}},1800);if(window.A&&typeof A.launch==='function'){try{const result=A.launch(JSON.stringify({pkg:String(pkg),cls:'com.retroarch.browser.retroactivity.RetroActivityFuture',act:'android.intent.action.MAIN',data:'',type:'',x:extras}));if(result===false)window.__retroPlayOpenUrl?window.__retroPlayOpenUrl(u):location.href=u;else if(result&&typeof result.then==='function')result.catch(()=>{window.__retroPlayOpenUrl?window.__retroPlayOpenUrl(u):location.href=u});return}catch(err){}}if(window.__retroPlayOpenUrl)window.__retroPlayOpenUrl(u);else location.href=u}document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(tm)});
+function tap(g){const sy=sysOf(g.p);cur={...g,sy};const custom=effectiveCustom(g.p),core=custom?.core||CO[sy]||guess(sy),customPkg=packageFor(custom);if(customPkg&&core){launch(g,customPkg,core);return}if(ST.rem&&core){launch(g,ST.rem,core);return}$('lt').textContent=g.t;const so=$('lc'),orderedCores=[...new Set([core,...CORES].filter(Boolean))];so.innerHTML=orderedCores.map((c,i)=>`<option value="${esc(c)}">${i===0&&core?t('sug',esc(c)):esc(c)}</option>`).join('');so.value=core||CORES[0];$('lr').checked=false;const preview=buildRomPath(g);$('dl').querySelector('p').textContent=preview?`${t('lpick')}\n${preview}`:t('lpick');$('dl').showModal()}
+function go(pkg){const core=$('lc').value;CO[cur.sy]=core;sv('rh_co',CO);if($('lr').checked){ST.rem=pkg;sv('rh_st',ST)}$('dl').close();launch(cur,pkg,core)}$('l32').onclick=()=>go(ST.p32);$('lra32').onclick=()=>go(ST.pra32);$('l64').onclick=()=>go(ST.p64);$('lx').onclick=()=>$('dl').close();function customTargetForFolder(d){return'd:'+d}
+function openCustom(target,type){
+  const isFolder=type==='folder',old=RC[target]||{};
+  $('ct').textContent=isFolder?t('cfolder'):t('cgame');$('cdesc').textContent=isFolder?t('cdf'):t('cdg');
+  const defaultCore=isFolder?(old.core||guess(target.replace(/^d:/,''))):(old.core||guess(sysOf(target))),so=$('cc');
+  so.innerHTML=[...new Set([defaultCore,...CORES].filter(Boolean))].map((c,i)=>`<option value="${esc(c)}">${i===0&&defaultCore?t('sug',esc(c)):esc(c)}</option>`).join('');
+  so.value=defaultCore||CORES[0];const pm=old.pkgMode||'default';$('cp').value=pm;$('cpx').value=old.pkg||'';$('cpx').style.display=pm==='custom'?'block':'none';
+  const inherited=type==='game'&&findCustom(target);$('customInfo').textContent=inherited&&!old.core&&!old.pkgMode?t('inh'):'';
+  $('cimgPreview').dataset.pendingPath='';const savedImage=CUSTOM_IMG[target]||'';$('cimgPreview').innerHTML=savedImage?`<img src="${savedImage}" alt="" style="max-width:100%;max-height:140px;object-fit:contain;border:2px solid var(--a);border-radius:6px">`:'';
+  $('dc').dataset.target=target;$('dc').dataset.type=type;$('excludeRow').style.display='block';
+  const shortcutBox=$('shortcutOptions');shortcutBox.style.display=isFolder?'none':'block';
+  if(!isFolder){
+    const pref=SHORTCUT_PREFS[target]||{};$('shortcutName').value=String(pref.label||L.g.find(g=>g.p===target)?.t||'');
+    const preview=$('shortcutIconPreview');preview.dataset.path=String(pref.iconPath||'');
+    if(preview.dataset.url&&preview.dataset.url.startsWith('blob:'))URL.revokeObjectURL(preview.dataset.url);preview.dataset.url='';preview.innerHTML='';
+    if(pref.iconPath){nativeImageUrl(pref.iconPath).then(url=>{if($('dc').dataset.target===target){preview.dataset.url=url;preview.innerHTML=`<img src="${url}" alt="" style="width:76px;height:76px;object-fit:contain;border:2px solid var(--a);border-radius:12px;background:#10101a;padding:4px">`}}).catch(()=>{});}
+    const en=LNG==='en';$('shortcutOptionsTitle').textContent=en?'Home screen shortcut':'اختصار الشاشة الرئيسية';$('shortcutNameLabel').textContent=en?'Shortcut name':'اسم الاختصار';$('shortcutIconPick').textContent=en?'🖼 Choose shortcut icon':'🖼 اختيار صورة أيقونة الاختصار';$('shortcutIconClear').textContent=en?'Clear custom image':'إزالة الصورة المخصصة';$('shortcutCreate').textContent=en?'📌 Create game shortcut':'📌 إنشاء اختصار اللعبة';$('shortcutHelp').textContent=en?'Choose a launcher name and optional icon, then pin the shortcut.':'اختر اسم الاختصار وصورته الاختيارية، ثم أرسله إلى شاشة الهاتف الرئيسية.';
+  }
+  const exclusionPath=isFolder?String(target).replace(/^d:/,''):String(target);$('excludeFolder').checked=!!EXCLUDED[exclusionPath];updateExclusionLabels();$('dc').showModal();
+}
+function updateExclusionLabels(){const en=LNG==='en',isFolder=$('dc').dataset.type==='folder';$('excludeText').textContent=en?(isFolder?'Exclude this folder and everything inside it from the list':'Exclude this file from the list'):(isFolder?'استبعاد هذا المجلد وكل ما بداخله من القائمة':'استبعاد هذا الملف من القائمة');$('excludeHint').textContent=en?'Nothing will be deleted from the device; this item will only be hidden in RetroPlay.':'لن يُحذف أي شيء من الجهاز؛ سيتم إخفاء العنصر داخل RetroPlay فقط.'}
+$('cp').onchange=e=>$('cpx').style.display=e.target.value==='custom'?'block':'none';
+let rpPendingNativePick=null;
+function requestRetroPlayNativeFile(kind,mime,target=''){
+  if(!window.A||typeof A.pickFile!=='function'){toast(LNG==='en'?'A V3 file picker is unavailable.':'منتقي الملفات في جسر A V3 غير متاح.');return false}
+  rpPendingNativePick={kind,target};
+  try{A.pickFile(mime||'*/*');return true}catch(error){rpPendingNativePick=null;toast(String(error&&error.message||error));return false}
+}
+async function handleRetroPlayNativeFile(data){
+  const pending=rpPendingNativePick;rpPendingNativePick=null;
+  if(!pending)return;
+  if(!data||data.error||!data.path){toast(LNG==='en'?'File selection was cancelled or failed.':'تم إلغاء اختيار الملف أو تعذر قراءته.');return}
+  const path=cleanNativePath(data.path);
+  if(!path){toast(LNG==='en'?'The selected file has no valid app path.':'الملف المحدد لا يحتوي على مسار صالح داخل التطبيق.');return}
+  if(pending.kind==='custom-cover'){
+    const target=pending.target;
+    try{
+      const url=await nativeImageUrl(path);CUSTOM_IMG_PATHS[target]=path;sv('rh_custom_img_paths',CUSTOM_IMG_PATHS);
+      if(CUSTOM_IMG[target]&&String(CUSTOM_IMG[target]).startsWith('blob:'))URL.revokeObjectURL(CUSTOM_IMG[target]);
+      CUSTOM_IMG[target]=url;$('cimgPreview').dataset.pendingPath=path;$('cimgPreview').innerHTML=`<img src="${url}" alt="" style="max-width:100%;max-height:140px;object-fit:contain;border:2px solid var(--a);border-radius:6px">`;
+    }catch(error){toast((LNG==='en'?'Could not load image: ':'تعذرت قراءة الصورة: ')+String(error&&error.message||error))}
+  }else if(pending.kind==='shortcut-icon'){
+    try{
+      const url=await nativeImageUrl(path);const preview=$('shortcutIconPreview');
+      if(preview.dataset.url&&preview.dataset.url.startsWith('blob:'))URL.revokeObjectURL(preview.dataset.url);
+      preview.dataset.path=path;preview.dataset.url=url;preview.innerHTML=`<img src="${url}" alt="" style="width:76px;height:76px;object-fit:contain;border:2px solid var(--a);border-radius:12px;background:#10101a;padding:4px">`;
+      toast(LNG==='en'?'Shortcut icon image selected.':'تم اختيار صورة أيقونة الاختصار.');
+    }catch(error){toast((LNG==='en'?'Could not load icon: ':'تعذرت قراءة الأيقونة: ')+String(error&&error.message||error))}
+  }else if(pending.kind==='backup-import'){
+    try{const raw=await Promise.resolve(A.readText(path));await importRetroPlayBackupText(raw)}
+    catch(error){toast(LNG==='en'?'Could not read the backup file.':'تعذرت قراءة ملف النسخة الاحتياطية.')}
+  }
+}
+const previousRetroPlayOnNative=typeof window.onNative==='function'?window.onNative:null;
+window.onNative=function(name,data){
+  if(name==='file'&&rpPendingNativePick){handleRetroPlayNativeFile(data).catch(error=>console.error('A.pickFile handler failed',error));}
+  if(previousRetroPlayOnNative){try{previousRetroPlayOnNative(name,data)}catch(error){console.error('Previous onNative handler failed',error)}}
+};
+$('cimgPick').onclick=()=>requestRetroPlayNativeFile('custom-cover','image/*',$('dc').dataset.target||'');
+$('csave').onclick=()=>{const target=$('dc').dataset.target,type=$('dc').dataset.type,core=$('cc').value,pkgMode=$('cp').value,pkg=$('cpx').value.trim();if(pkgMode==='custom'&&!pkg){toast(t('t_pkg'));return}RC[target]={core,pkgMode,pkg};const pendingPath=$('cimgPreview').dataset.pendingPath;if(pendingPath){CUSTOM_IMG_PATHS[target]=pendingPath;sv('rh_custom_img_paths',CUSTOM_IMG_PATHS)}let excludedNow=false;if(type==='folder'||type==='game'){const path=type==='folder'?String(target).replace(/^d:/,''):String(target);if($('excludeFolder').checked){EXCLUDED[path]=true;excludedNow=true}else delete EXCLUDED[path];sv('rh_excluded_folders',EXCLUDED)}sv('rh_rc',RC);$('dc').close();render();renderExcludedManager();toast(excludedNow?(type==='folder'?(LNG==='en'?'Folder excluded from the list':'تم استبعاد المجلد من القائمة'):(LNG==='en'?'File excluded from the list':'تم استبعاد الملف من القائمة')):t('t_csv'))};
+$('cclear').onclick=()=>{const target=$('dc').dataset.target;if(RC[target]){delete RC[target];sv('rh_rc',RC)}if(CUSTOM_IMG[target]){if(String(CUSTOM_IMG[target]).startsWith('blob:'))URL.revokeObjectURL(CUSTOM_IMG[target]);delete CUSTOM_IMG[target];}if(CUSTOM_IMG_PATHS[target]){delete CUSTOM_IMG_PATHS[target];sv('rh_custom_img_paths',CUSTOM_IMG_PATHS)}$('dc').close();render();toast(t('t_crm'))};$('cx').onclick=()=>$('dc').close();
+$('shortcutIconPick').onclick=()=>requestRetroPlayNativeFile('shortcut-icon','image/*',$('dc').dataset.target||'');
+$('shortcutIconClear').onclick=()=>{const preview=$('shortcutIconPreview');if(preview.dataset.url&&preview.dataset.url.startsWith('blob:'))URL.revokeObjectURL(preview.dataset.url);preview.dataset.url='';preview.dataset.path='';preview.innerHTML='';};
+$('shortcutCreate').onclick=async()=>{
+  const target=$('dc').dataset.target,game=L.g.find(item=>item&&item.p===target);
+  if(!game){toast(LNG==='en'?'Game not found in the library.':'اللعبة غير موجودة في المكتبة.');return}
+  const label=String($('shortcutName').value||'').trim().slice(0,80)||game.t;
+  const preview=$('shortcutIconPreview'),iconPath=String(preview.dataset.path||'');
+  SHORTCUT_PREFS[target]={label,iconPath};sv('rh_shortcut_prefs',SHORTCUT_PREFS);
+  const ok=await createGameShortcut(game,{label,iconPath});if(ok)$('dc').close();
+};
+
+$('grid').addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  const card=e.target&&e.target.closest?e.target.closest('.cd[data-d],.cd[data-i]'):null;
+  if(!card||!$('grid').contains(card))return;
+  clearTimeout(longPressTimer);longPressFired=false;pressTarget=card;
+  card.classList.add('rp-press-pending');
+  longPressTimer=setTimeout(()=>{
+    longPressFired=true;card.classList.remove('rp-press-pending');card.classList.add('rp-long-pressed');
+    setTimeout(()=>card.classList.remove('rp-long-pressed'),180);
+    try{if(window.A&&typeof A.vibrate==='function')A.vibrate(45);else if(navigator.vibrate)navigator.vibrate(45)}catch(e){}
+    if(card.hasAttribute('data-d'))openCustom(customTargetForFolder(card.dataset.d),'folder');
+    else{const game=L.g[Number(card.dataset.i)];if(game)openCustom(game.p,'game')}
+  },620);
+},{passive:true});
+['pointerup','pointercancel','pointerleave','contextmenu'].forEach(ev=>{$('grid').addEventListener(ev,e=>{
+  if(ev==='contextmenu'&&e.target&&e.target.closest&&e.target.closest('.cd')){e.preventDefault();return}
+  if(ev==='pointerleave'&&!pressTarget)return;
+  clearTimeout(longPressTimer);if(pressTarget)pressTarget.classList.remove('rp-press-pending');if(ev!=='pointerleave')pressTarget=null;
+})});
+$('grid').onclick=e=>{if(longPressFired){longPressFired=false;pressTarget=null;return}const pin=e.target.closest('[data-pin]'),fv=e.target.closest('[data-fv]'),fd=e.target.closest('[data-d]'),cd=e.target.closest('[data-i]');if(pin){e.preventDefault();e.stopPropagation();const game=L.g[Number(pin.dataset.pin)];if(game&&!isExcludedPath(game.p))createGameShortcut(game);return}if(fv){const g=L.g[fv.dataset.fv];F[g.p]=!F[g.p];sv('rh_f',F);render()}else if(fd){if(isExcludedPath(fd.dataset.d))return;cwd=fd.dataset.d;sv('rh_cwd',cwd);scrollTo(0,0);render()}else if(cd){const game=L.g[cd.dataset.i];if(game&&!isExcludedPath(game.p))tap(game)}};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.up)cwd=cwd.split('/').slice(0,-1).join('/');else if(b.dataset.fav)fav=!fav;else if(b.dataset.cd!==undefined)cwd=b.dataset.cd;if(cwd&&isExcludedPath(cwd))cwd=visibleParent(cwd);sv('rh_cwd',cwd);render()};$('q').oninput=e=>{q=e.target.value.toLowerCase().trim();render()};$('bp').onclick=pick;
+function updateArtFolderStatus(){
+  const names=(Array.isArray(ST.artFolders)?ST.artFolders:[]).map(x=>x&&x.name).filter(Boolean);
+  const el=$('artDirStatus');if(el)el.textContent=names.length?((LNG==='en'?'Saved folders: ':'المجلدات المحفوظة: ')+names.join('، ')):t('artNone');
+}
+$('pickArtDir').onclick=()=>{if(window.__rpOpenAFileBrowser)window.__rpOpenAFileBrowser('images');else toast(LNG==='en'?'A V3 file browser is not ready.':'متصفح الملفات V3 غير جاهز.')};
+$('clearArtDir').onclick=()=>{
+  ST.artFolders=[];ST.artworkFiles={};
+  Object.values(ART_IMG).forEach(url=>{try{if(String(url).startsWith('blob:'))URL.revokeObjectURL(url)}catch(e){}});ART_IMG={};
+  sv('rh_st',ST);try{localStorage.removeItem('rh_art_folder_name')}catch(e){}
+  render();updateArtFolderStatus();renderPinnedFolderManager();toast(t('artCleared'));
+};
+function renderExcludedManager(){const box=$('excludedManager');if(!box)return;box.innerHTML='';const paths=Object.keys(EXCLUDED).filter(p=>EXCLUDED[p]).sort((a,b)=>a.localeCompare(b));const title=document.createElement('label');title.textContent=(LNG==='en'?'Excluded files and folders':'الملفات والمجلدات المستبعدة')+' ('+paths.length+')';box.appendChild(title);if(!paths.length){const p=document.createElement('p');p.textContent=LNG==='en'?'No excluded files or folders.':'لا توجد ملفات أو مجلدات مستبعدة حاليًا.';box.appendChild(p);return}const hint=document.createElement('p');hint.textContent=LNG==='en'?'Restore an item to show it again. Files are never deleted.':'اضغط «إلغاء الاستبعاد» لإظهار العنصر مرة أخرى. لن تُحذف الملفات من الجهاز.';box.appendChild(hint);paths.forEach(path=>{const row=document.createElement('div');row.className='excluded-entry';const code=document.createElement('code');const isFile=L.g.some(g=>g.p===path);code.textContent=(isFile?'📄 ':'📁 ')+path;const b=document.createElement('button');b.type='button';b.className='bn warn';b.textContent=LNG==='en'?'Restore':'إلغاء الاستبعاد';b.onclick=()=>{delete EXCLUDED[path];sv('rh_excluded_folders',EXCLUDED);if(cwd&&isExcludedPath(cwd))cwd=visibleParent(cwd);sv('rh_cwd',cwd);renderExcludedManager();render();toast(LNG==='en'?'Item restored':'تم إلغاء استبعاد العنصر')};row.append(code,b);box.appendChild(row)})}
+async function openSet(){$('sr').value=getMainPath();$('s32').value=ST.p32;$('sra32').value=ST.pra32||'com.retroarch.ra32';$('s64').value=ST.p64;$('sl').value=LNG;$('excludedExtsInput').value=typeof ST.excludedExts==='string'?ST.excludedExts:'';renderExcludedManager();updateArtFolderStatus();$('ds').showModal()}$('bs').onclick=openSet;$('sx').onclick=()=>$('ds').close();$('sok').onclick=()=>{const path=normalizeMainPath($('sr').value);ST.p32=$('s32').value.trim()||'com.retroarch';ST.pra32=$('sra32').value.trim()||'com.retroarch.ra32';ST.p64=$('s64').value.trim()||'com.retroarch.aarch64';ST.excludedExts=$('excludedExtsInput').value.split(/[\n,;|]+/).map(x=>x.trim().toLowerCase().replace(/^\.+/,'')).filter(Boolean).join(', ');if(!persistMainPath(path,'manual')){toast(LNG==='en'?'Could not save the main ROM path in browser storage. Keep this page in an app/browser that allows local storage.':'تعذّر حفظ مسار ROM الرئيسي في مساحة التخزين. افتح الصفحة داخل متصفح أو APK يسمح بحفظ البيانات.');return}render();$('ds').close();toast(t('t_saved'))};$('sa').onclick=()=>{ST.rem='';sv('rh_st',ST);toast(t('t_asknx'))};
+function readBackupPath(obj){
+  const data=obj&&obj.data&&typeof obj.data==='object'?obj.data:{};
+  const candidates=[];
+  if(typeof obj?.mainRomPath==='string')candidates.push(obj.mainRomPath);
+  if(typeof data['rh_main_rom_path']==='string')candidates.push(data['rh_main_rom_path']);
+  try{const st=JSON.parse(data.rh_st||'null');if(st&&typeof st.autoPath==='string')candidates.push(st.autoPath)}catch(e){}
+  try{const lib=JSON.parse(data.rh_lib||'null');if(lib&&typeof lib.rp==='string')candidates.push(lib.rp)}catch(e){}
+  return normalizeMainPath(candidates.find(value=>typeof value==='string'&&value.trim())||'');
+}
+$('exportBackup').onclick=()=>{try{
+  // If Settings is open, use the path currently shown/edited there; otherwise use the saved one.
+  const mainRomPath=$('ds').open?normalizeMainPath($('sr').value):getMainPath();
+  ST.autoPath=mainRomPath;ST.autoPathSource=ST.autoPathSource||'backup';L.rp=mainRomPath;
+  if($('ds').open){ST.p32=$('s32').value.trim()||ST.p32||'com.retroarch';ST.pra32=$('sra32').value.trim()||ST.pra32||'com.retroarch.ra32';ST.p64=$('s64').value.trim()||ST.p64||'com.retroarch.aarch64';}
+  sv('rh_st',ST);sv('rh_lib',L);
+  try{localStorage.setItem('rh_main_rom_path',mainRomPath)}catch(e){}
+  const data={app:'RETROARCH LAUNCHER',format:3,createdAt:new Date().toISOString(),mainRomPath,data:{}};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rh_'))data.data[k]=localStorage.getItem(k)}
+  // Store the path explicitly in both the backup envelope and its data map.
+  data.data['rh_main_rom_path']=mainRomPath;
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='retroarch-launcher-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}catch(e){toast(LNG==='en'?'Could not export the backup file.':'تعذر تصدير النسخة الاحتياطية')}};
+$('importBackup').onclick=()=>requestRetroPlayNativeFile('backup-import','application/json');
+async function importRetroPlayBackupText(raw){try{
+  const obj=typeof raw==='string'?JSON.parse(raw):raw;if(!obj||!['RETRO HUB','RETROARCH LAUNCHER','RetroPlay'].includes(obj.app)||!obj.data||typeof obj.data!=='object')throw Error('invalid');
+  if(!confirm(LNG==='en'?'Current RETROARCH LAUNCHER settings and customizations will be replaced by the backup. Continue?':'سيتم استبدال إعدادات وتخصيصات RETROARCH LAUNCHER الحالية بما في النسخة الاحتياطية. هل تريد المتابعة؟'))return;
+  const mainRomPath=readBackupPath(obj);
+  for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('rh_'))localStorage.removeItem(k)}
+  for(const[k,v]of Object.entries(obj.data)){if(k.startsWith('rh_')&&typeof v==='string')localStorage.setItem(k,v)}
+  // Migrate the path from old backups and mirror it to both legacy settings objects.
+  localStorage.setItem('rh_main_rom_path',mainRomPath);
+  let importedST={};try{importedST=JSON.parse(localStorage.getItem('rh_st')||'{}')}catch(e){}
+  importedST.autoPath=mainRomPath;importedST.autoPathSource=importedST.autoPathSource||'backup';localStorage.setItem('rh_st',JSON.stringify(importedST));
+  let importedL={};try{importedL=JSON.parse(localStorage.getItem('rh_lib')||'{}')}catch(e){}
+  importedL.rp=mainRomPath;localStorage.setItem('rh_lib',JSON.stringify(importedL));
+  alert(LNG==='en'?'Backup imported. RetroPlay will reload to apply the settings.':'تم استيراد النسخة الاحتياطية. سيُعاد تشغيل RetroPlay لتطبيق الإعدادات.');location.reload()
+}catch(err){alert(LNG==='en'?'The backup file is invalid or corrupted.':'ملف النسخة الاحتياطية غير صالح أو تالف.')}}
+$('ho').onclick=()=>{const pkg=lastPkg||ST.rem||ST.p64;try{if(window.A&&typeof A.open==='function'){const r=A.open(pkg);if(r!==false)return}}catch(e){}if(window.__retroPlayOpenUrl)window.__retroPlayOpenUrl(base(pkg)+';end');else location.href=base(pkg)+';end'};$('hx').onclick=()=>$('dh').close();
+const normalizeMainPath=p=>String(p==null?'':p).trim().replace(/\\/g,'/').replace(/\/+/g,'/').replace(/\/$/,'');
+// Store the ROM root in a dedicated key so stale values in legacy settings cannot override it.
+function persistMainPath(value,source='manual'){
+  const path=normalizeMainPath(value);
+  ST.autoPath=path;ST.autoPathSource=source;L.rp=path;
+  sv('rh_lib',L);sv('rh_st',ST);
+  try{localStorage.setItem('rh_main_rom_path',path);return localStorage.getItem('rh_main_rom_path')===path}catch(e){return false}
+}
+function getMainPath(){
+  try{const saved=localStorage.getItem('rh_main_rom_path');if(saved!==null)return normalizeMainPath(saved)}catch(e){}
+  return normalizeMainPath(ST.autoPath||L.rp||'');
+}
+(function restoreMainPath(){
+  let saved=null;try{saved=localStorage.getItem('rh_main_rom_path')}catch(e){}
+  const path=normalizeMainPath(saved!==null?saved:(ST.autoPath||L.rp||''));
+  ST.autoPath=path;L.rp=path;
+  if(saved===null){try{localStorage.setItem('rh_main_rom_path',path)}catch(e){}}
+  sv('rh_lib',L);sv('rh_st',ST);
+})();
+const buildRomPath=g=>{const hasOwnRoot=!!(g&&Object.prototype.hasOwnProperty.call(g,'romRootPath'));const root=normalizeMainPath(hasOwnRoot?g.romRootPath:getMainPath());if(root&&!hasOwnRoot)L.rp=root;if(!root)return'';const rawInside=g&&typeof g.romRelativePath==='string'?g.romRelativePath:rel(g.p);const inside=String(rawInside||'').replace(/^\/+/, '').replace(/\/+/g,'/');return inside?root+'/'+inside:root};const sysOf=p=>{const sg=p.split('/').slice(L.root?1:0,-1);for(let i=sg.length-1;i>=0;i--)if(guess(sg[i]))return sg[i];return sg[0]||(LNG==='en'?'Files':'ملفات')};const rel=p=>p.split('/').slice(L.root?1:0).join('/');
+async function pick(){if(window.__rpOpenAFileBrowser){await window.__rpOpenAFileBrowser('games');return}toast(LNG==='en'?'A V3 file browser is not ready.':'متصفح الملفات V3 غير جاهز.')}
+function applyLang(){const en=LNG==='en',d=document.documentElement;d.lang=en?'en':'ar';d.dir=en?'ltr':'rtl';document.querySelectorAll('[data-i]').forEach(e=>{e.textContent=t(e.dataset.i)});document.querySelectorAll('[data-ip]').forEach(e=>{e.placeholder=t(e.dataset.ip)});document.querySelectorAll('[data-it]').forEach(e=>{e.title=t(e.dataset.it)});updateExclusionLabels();renderExcludedManager();if(typeof updateArtFolderStatus==='function')updateArtFolderStatus()}
+$('sl').onchange=e=>{LNG=e.target.value==='en'?'en':'ar';ST.lang=LNG;sv('rh_st',ST);applyLang();render()};/* RETROARCH LAUNCHER 2.0 additions: PicoDrive + user-managed cores */
+(function retroArchLauncherV2Patch(){
+  // PicoDrive is available in the selector. Custom entries are core IDs, not downloads.
+  if (!CORES.includes('picodrive')) CORES.push('picodrive');
+  const __raV2BuiltInCores = [...CORES];
+  let __raV2CustomCores = ld('rh_custom_cores', []);
+  if (!Array.isArray(__raV2CustomCores)) __raV2CustomCores = [];
+  __raV2CustomCores = [...new Set(__raV2CustomCores
+    .filter(x => typeof x === 'string')
+    .map(x => x.trim().toLowerCase())
+    .filter(x => /^[a-z0-9_-]+$/.test(x)))];
+  const __raV2SyncCores = () => {
+    CORES.splice(0, CORES.length, ...new Set([...__raV2BuiltInCores, ...__raV2CustomCores]));
+  };
+  __raV2SyncCores();
+
+  // Give Sega CD / 32X folders a useful PicoDrive suggestion.
+  if (Array.isArray(SYS)) SYS.unshift([/sega.?cd|32x|picodrive/i, 'picodrive']);
+
+  // Public-facing brand. Keep the internal backup identifier unchanged for compatibility.
+  document.title = 'RetroPlay — By Elsayed Mukhtar';
+  const __raV2Brand = document.querySelector('header h1 > .brand-lockup');
+  if (__raV2Brand) __raV2Brand.setAttribute('aria-label', 'RetroPlay — By Elsayed Mukhtar');
+  Object.values(TR).forEach(dict => Object.keys(dict).forEach(key => {
+    if (typeof dict[key] === 'string') dict[key] = dict[key].replace(/RETRO HUB|RETROARCH LAUNCHER/g, 'RetroPlay');
+  }));
+
+  // Add a small core manager to Settings without restructuring the existing dialog.
+  const __raV2Settings = $('ds');
+  if (__raV2Settings && !$('scustom')) {
+    const wrap = document.createElement('div');
+    wrap.id = 'raV2CoreManager';
+    wrap.style.cssText = 'margin-top:12px;padding:10px;border:1px solid #00f0ff66;border-radius:7px';
+    wrap.innerHTML = '<label for="scustom" style="color:var(--y);margin-top:0">إدارة النوى الإضافية / Custom Cores</label>' +
+      '<textarea id="scustom" rows="4" spellcheck="false" placeholder="picodrive&#10;my_custom_core" style="width:100%;min-height:90px;resize:vertical;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px;direction:ltr;text-align:left;font:12px/1.6 monospace"></textarea>' +
+      '<p style="margin-bottom:0">اكتب معرّف كل نواة في سطر منفصل، مثل <code style="display:inline">picodrive</code>. تُضاف الأسماء إلى قوائم الاختيار؛ يجب تثبيت النواة فعليًا داخل RetroArch، فهذا الخيار لا ينزّل ملفات النوى. Use one core ID per line; this does not download or install cores.</p>';
+    const emulatorGroup = $('settingsEmulators');
+    const backupLabel = [...__raV2Settings.querySelectorAll('label')].find(el => /النسخة الاحتياطية|Settings backup/i.test(el.textContent || ''));
+    if (emulatorGroup) emulatorGroup.appendChild(wrap);
+    else if (backupLabel) __raV2Settings.insertBefore(wrap, backupLabel);
+    else __raV2Settings.appendChild(wrap);
+  }
+
+  // Populate the manager every time Settings opens.
+  const __raV2OriginalOpenSet = openSet;
+  openSet = async function(){
+    await __raV2OriginalOpenSet();
+    if ($('scustom')) $('scustom').value = __raV2CustomCores.join('\n');
+  };
+  $('bs').onclick = openSet;
+
+  // Validate, save, and immediately expose user-added cores to both core selectors.
+  const __raV2OriginalSave = $('sok').onclick;
+  $('sok').onclick = function(){
+    const raw = $('scustom') ? $('scustom').value.split(/[\n,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean) : __raV2CustomCores;
+    const invalid = raw.filter(x => !/^[a-z0-9_-]+$/.test(x));
+    if (invalid.length) {
+      toast(LNG==='en'?'Invalid core ID: use English letters, numbers, _ or - only.':'اسم نواة غير صالح: استخدم الحروف الإنجليزية والأرقام و _ أو - فقط.');
+      return;
+    }
+    __raV2CustomCores = [...new Set(raw)];
+    sv('rh_custom_cores', __raV2CustomCores);
+    __raV2SyncCores();
+    __raV2OriginalSave();
+  };
+})();
+
+/* Complete UI localization for English mode: cover labels and dialogs that were previously hard-coded. */
+const __raV2BaseApplyLang = applyLang;
+applyLang = function(){
+  __raV2BaseApplyLang();
+  const en = LNG === 'en';
+  const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
+  const langLabel = $('sl') && $('sl').previousElementSibling;
+  if (langLabel) langLabel.textContent = en ? 'Language' : 'اللغة / Language';
+  setText('cimgLabel', en ? 'Custom image' : 'الصورة المخصصة / Custom image');
+  setText('cimgPick', en ? '🖼 Choose custom image' : '🖼 اختيار صورة مخصصة');
+  const __extLabel = document.querySelector('label[for="excludedExtsInput"]');
+  if (__extLabel) __extLabel.textContent = en ? 'Excluded file extensions (comma-separated)' : 'صيغ الملفات المستبعدة (افصل بينها بفاصلة) / Excluded file extensions';
+  const __extHelp = $('excludedExtsHelp');
+  if (__extHelp) __extHelp.textContent = en ? 'Enter only extensions you do not want to display, with or without a dot, separated by commas. Leave blank to display every non-image file.' : 'اكتب الامتدادات التي لا تريد ظهورها فقط، بدون نقطة أو مع نقطة، وافصل بينها بفاصلة. اترك الحقل فارغًا لإظهار كل الملفات غير الصورية.';
+  setText('exportBackup', en ? '⬇ Export settings' : '⬇ تصدير الإعدادات');
+  setText('importBackup', en ? '⬆ Import backup' : '⬆ استيراد نسخة');
+  const backupLabel = [...document.querySelectorAll('#ds label')].find(el => /Settings backup|النسخة الاحتياطية للإعدادات والتخصيصات/i.test(el.textContent || ''));
+  if (backupLabel) backupLabel.textContent = en ? 'Settings and customizations backup' : 'النسخة الاحتياطية للإعدادات والتخصيصات / Settings backup';
+  const manager = $('raV2CoreManager');
+  if (manager) {
+    const title = manager.querySelector('label');
+    const description = manager.querySelector('p');
+    if (title) title.textContent = en ? 'Additional core manager / Custom Cores' : 'إدارة النوى الإضافية / Custom Cores';
+    if (description) description.innerHTML = en
+      ? 'Enter one core ID per line, for example <code style="display:inline">picodrive</code>. IDs are added to the selection lists only. The core must already be installed in RetroArch; this does not download or install core files.'
+      : 'اكتب معرّف كل نواة في سطر منفصل، مثل <code style="display:inline">picodrive</code>. تُضاف الأسماء إلى قوائم الاختيار فقط. يجب تثبيت النواة فعليًا داخل RetroArch؛ هذا الخيار لا ينزّل ملفات النوى.';
+  }
+};
+
+
+
+/* A bridge integration: per-game launcher shortcuts and shortcut deep-link handling. */
+function rpBridgeParse(value){
+  if(value&&typeof value==='object')return value;
+  if(typeof value!=='string'||!value.trim())return null;
+  try{return JSON.parse(value)}catch(e){return null}
+}
+function rpBridgeList(path){
+  try{
+    if(!window.A||typeof A.list!=='function')return [];
+    const raw=A.list(path);
+    if(Array.isArray(raw))return raw;
+    const parsed=rpBridgeParse(raw);
+    return Array.isArray(parsed)?parsed:[];
+  }catch(e){return []}
+}
+function rpShortcutIconPath(game){
+  try{
+    const chosen=SHORTCUT_PREFS&&SHORTCUT_PREFS[game&&game.p];if(chosen&&chosen.iconPath)return String(chosen.iconPath);
+    if(!window.A||typeof A.list!=='function')return '';
+    const rom=String(buildRomPath(game)||'').replace(/\\/g,'/');
+    if(!rom||!rom.startsWith('/'))return '';
+    const slash=rom.lastIndexOf('/');
+    const dir=slash>0?rom.slice(0,slash):'/';
+    const file=rom.slice(slash+1),stem=file.replace(/\.[^.]+$/,'').toLowerCase();
+    const images=rpBridgeList(dir).filter(item=>item&&!item.d&&typeof item.n==='string'&&/\.(png|jpe?g|webp|bmp)$/i.test(item.n));
+    const match=images.find(item=>item.n.replace(/\.[^.]+$/,'').toLowerCase()===stem);
+    if(!match)return '';
+    return match.n.startsWith('/')?match.n:dir.replace(/\/$/,'')+'/'+match.n;
+  }catch(e){return ''}
+}
+function rpBridgeInstalled(pkg){
+  if(!pkg||!window.A)return null;
+  try{if(typeof A.has==='function'){const v=A.has(pkg);if(v===true||v===1||v==='true')return true;if(v===false||v===0||v==='false')return false}}catch(e){}
+  try{
+    if(typeof A.apps==='function'){
+      let apps=A.apps();if(typeof apps==='string')apps=rpBridgeParse(apps);
+      if(Array.isArray(apps))return apps.some(item=>{
+        if(typeof item==='string')return item===pkg;
+        return item&&(item.pkg===pkg||item.packageName===pkg||item.package===pkg||item.id===pkg);
+      });
+    }
+  }catch(e){}
+  return null;
+}
+function rpShortcutInfo(game){
+  const custom=effectiveCustom(game.p);
+  const core=(custom&&custom.core)||CO[sysOf(game.p)]||guess(sysOf(game.p));
+  if(custom&&custom.pkgMode==='duckstation')return {mode:'duckstation',pkg:'com.github.stenzek.duckstation',core};
+  if(custom&&custom.pkgMode==='ppsspp')return {mode:'ppsspp',pkg:'org.ppsspp.ppsspp',core};
+  if(custom&&custom.pkgMode==='gold')return {mode:'gold',pkg:'org.ppsspp.ppssppgold',core};
+  if(ST.pspPlayer==='duckstation'&&/ps1|psx|playstation/i.test(sysOf(game.p)))return {mode:'duckstation',pkg:'com.github.stenzek.duckstation',core};
+  if(ST.pspPlayer==='ppsspp'||ST.pspPlayer==='gold')return {mode:ST.pspPlayer,pkg:ST.pspPlayer==='gold'?'org.ppsspp.ppssppgold':'org.ppsspp.ppsspp',core};
+  if(typeof ST.pspPlayer==='string'&&ST.pspPlayer.startsWith('custom:'))return {mode:'custom',pkg:ST.pspPlayer.slice(7),core};
+  let pkg=packageFor(custom)||ST.rem||'';
+  if(!pkg){
+    const candidates=[ST.p64,ST.pra32,ST.p32].filter(Boolean);
+    pkg=candidates.find(p=>rpBridgeInstalled(p)===true)||candidates.find(p=>rpBridgeInstalled(p)!==false)||ST.p64||ST.p32;
+  }
+  return pkg&&core?{mode:'retroarch',pkg,core}:{mode:'tap',pkg,core};
+}
+async function createGameShortcut(game,options={}){
+  if(!window.A){toast(LNG==='en'?'Android shortcut bridge is unavailable in this browser.':'جسر اختصارات أندرويد غير متاح في هذا المتصفح.');return false}
+  if(!game||!game.p||!game.t){toast(LNG==='en'?'This game entry is incomplete.':'بيانات اللعبة غير مكتملة.');return false}
+  const launch=rpShortcutInfo(game);
+  const linkedLibrary=Array.isArray(ST.romFolders)?ST.romFolders.find(item=>item&&item.id===game.libraryId):null;
+  const shortcutRoot=String(game.romRootPath||linkedLibrary?.path||ST.autoPath||L.rp||getMainPath()||'');
+  const shortcutRelative=String(game.romRelativePath!=null&&game.romRelativePath!==''?game.romRelativePath:rel(game.p)||'');
+  const payload={
+    app:'RetroPlay',kind:'game-shortcut',version:1,
+    title:String(game.t),gamePath:String(game.p),
+    libraryId:String(game.libraryId||''),libraryName:String(game.libraryName||''),
+    romRootPath:shortcutRoot,romRelativePath:shortcutRelative,
+    uri:/^content:\/\//i.test(String(game.uri||''))?String(game.uri):'',native:!!game.native,
+    pkg:String(launch.pkg||''),core:String(launch.core||''),launchMode:launch.mode||'tap'
+  };
+  const saved=SHORTCUT_PREFS&&SHORTCUT_PREFS[game.p]||{};
+  const iconPath=String(options.iconPath||saved.iconPath||rpShortcutIconPath(game)||'');
+  const data=JSON.stringify(payload);
+  const label=String(options.label||saved.label||game.t).trim().slice(0,80)||'RetroPlay game';
+  try{
+    let making=false;
+    if(typeof A.making==='function')making=!!(await Promise.resolve(A.making()));
+    const result=making&&typeof A.give==='function'
+      ? await Promise.resolve(A.give(label,data,iconPath))
+      : (typeof A.pin==='function'?await Promise.resolve(A.pin(label,data,iconPath)):false);
+    if(result===false||result===null){toast(LNG==='en'?'The Android launcher did not accept the shortcut request.':'لم يقبل انشر أندرويد طلب إنشاء الاختصار.');return false}
+    const message=iconPath
+      ? (LNG==='en'?'Shortcut request sent. Confirm adding the game icon on Android.':'تم إرسال طلب الاختصار. أكّد إضافة أيقونة اللعبة على أندرويد.')
+      : (LNG==='en'?'Shortcut request sent. No matching image file was found, so Android may use a default icon.':'تم إرسال الطلب. لم أجد صورة مطابقة كملف على الجهاز، وقد يستخدم أندرويد أيقونة افتراضية.');
+    toast(message);
+    return true;
+  }catch(error){toast((LNG==='en'?'Shortcut error: ':'تعذر إنشاء الاختصار: ')+String(error&&error.message||error));return false}
+}
+function onShortcut(value){
+  const data=rpBridgeParse(value&&value.data!==undefined?value.data:value);
+  if(!data||data.app!=='RetroPlay'||data.kind!=='game-shortcut')return false;
+  let game=Array.isArray(L.g)?L.g.find(item=>item&&item.p===data.gamePath&&(!data.libraryId||item.libraryId===data.libraryId)):null;
+  if(!game){
+    game={t:String(data.title||'Game'),p:String(data.gamePath||''),libraryId:String(data.libraryId||''),libraryName:String(data.libraryName||''),uri:String(data.uri||''),native:!!data.native};
+    if(data.romRootPath)game.romRootPath=String(data.romRootPath);
+    if(data.romRelativePath)game.romRelativePath=String(data.romRelativePath);
+  }
+  if(!game.p){toast(LNG==='en'?'The shortcut does not contain a game path.':'الاختصار لا يحتوي على مسار اللعبة.');return false}
+  setTimeout(()=>{
+    try{
+      if(['ppsspp','gold','duckstation'].includes(data.launchMode)&&typeof window.__retroPlayLaunchNativeEmulator==='function')window.__retroPlayLaunchNativeEmulator(game,data.launchMode);
+      else if(data.launchMode==='custom'&&data.pkg&&typeof window.__rpOpenInCustomApp==='function')window.__rpOpenInCustomApp(game,data.pkg);
+      else if(data.launchMode==='retroarch'&&data.pkg&&data.core)launch(game,data.pkg,data.core);
+      else tap(game);
+    }catch(error){toast((LNG==='en'?'Could not open shortcut: ':'تعذر فتح الاختصار: ')+String(error&&error.message||error))}
+  },45);
+  return true;
+}
+window.onShortcut=onShortcut;
+(function mountRetroPlayNativeTools(){
+  const dialog=$('ds');if(!dialog||$('rpNativeTools'))return;
+  const section=document.createElement('section');section.id='rpNativeTools';section.className='settings-section';
+  section.style.cssText='margin-top:12px;padding:10px;border:1px solid var(--m);border-radius:8px';
+  const title=document.createElement('strong');title.textContent=LNG==='en'?'Android bridge and storage':'جسر أندرويد والحفظ الدائم';
+  const note=document.createElement('p');note.style.cssText='font-size:12px;line-height:1.6;opacity:.82;margin:6px 0 9px';
+  note.textContent=LNG==='en'?'RetroPlay saves its libraries and settings in the app files area when the A bridge is available.':'يحفظ RetroPlay المكتبات والإعدادات داخل ملفات التطبيق عند توفر جسر A.';
+  const row=document.createElement('div');row.className='row';
+  const permissions=document.createElement('button');permissions.type='button';permissions.className='bn';permissions.textContent=LNG==='en'?'🔐 Request permissions':'🔐 طلب الأذونات';
+  permissions.addEventListener('click',async()=>{try{if(window.A&&typeof A.askPermissions==='function'){await Promise.resolve(A.askPermissions());toast(LNG==='en'?'Permission request sent.':'تم إرسال طلب الأذونات.')}else toast(LNG==='en'?'Android bridge unavailable.':'جسر أندرويد غير متاح.')}catch(e){toast(String(e&&e.message||e))}});
+  const settings=document.createElement('button');settings.type='button';settings.className='bn';settings.textContent=LNG==='en'?'⚙ Android app settings':'⚙ إعدادات التطبيق في أندرويد';
+  settings.addEventListener('click',()=>{try{if(window.A&&typeof A.settings==='function')A.settings();else toast(LNG==='en'?'Android bridge unavailable.':'جسر أندرويد غير متاح.')}catch(e){toast(String(e&&e.message||e))}});
+  const share=document.createElement('button');share.type='button';share.className='bn';share.textContent=LNG==='en'?'↗ Share library summary':'↗ مشاركة ملخص المكتبة';
+  share.addEventListener('click',()=>{try{if(window.A&&typeof A.share==='function'){const count=Array.isArray(L.g)?L.g.filter(g=>g&&isRomFile(g.p)).length:0;const libs=Array.isArray(ST.romFolders)?ST.romFolders.length:0;A.share('RetroPlay\n'+(LNG==='en'?'Games: ':'الألعاب: ')+count+'\n'+(LNG==='en'?'Libraries: ':'المكتبات: ')+libs)}else toast(LNG==='en'?'Android bridge unavailable.':'جسر أندرويد غير متاح.')}catch(e){toast(String(e&&e.message||e))}});
+  row.append(permissions,settings,share);section.append(title,note,row);dialog.appendChild(section);
+})();
+// Some shells call the global callback; others expose the launch payload through shortcutData().
+try{
+  if(window.A&&typeof A.shortcutData==='function'){
+    const pending=A.shortcutData();
+    if(pending&&typeof pending.then==='function')pending.then(value=>{if(value)onShortcut(value)}).catch(()=>{});
+    else if(pending)setTimeout(()=>onShortcut(pending),35);
+  }
+}catch(e){}
+
+applyLang();applyView();render();loadImgs();
+</script>
+<script>
+/* RetroPlay V3 file browser: all device folder access uses A.root()/A.list(). */
+(function retroPlayAFileBrowser(){
+  'use strict';
+  const hasA=()=>!!(window.A&&typeof A.root==='function'&&typeof A.list==='function');
+  const txt=(ar,en)=>LNG==='en'?en:ar;
+  const norm=p=>{const raw=String(p==null?'':p).trim().replace(/\\/g,'/').replace(/\/+/g,'/');const clean=raw.replace(/\/+$/,'');return clean||(raw.startsWith('/')?'/':'')};
+  const join=(a,b)=>{const base=norm(a);return (base==='/'?'':base)+'/'+String(b||'').replace(/^\/+/, '')};
+  function parseList(raw){
+    if(Array.isArray(raw))return raw;
+    if(typeof raw==='string'){try{const value=JSON.parse(raw);return Array.isArray(value)?value:[]}catch(e){return []}}
+    return [];
+  }
+  async function listDir(path){
+    if(!hasA())throw new Error('A.list is unavailable');
+    const raw=await Promise.resolve(A.list(path));
+    return parseList(raw).filter(x=>x&&typeof x.n==='string'&&x.n!=='.'&&x.n!=='..');
+  }
+  async function rootPath(){
+    if(typeof A.askPermissions==='function')await Promise.resolve(A.askPermissions());
+    const value=await Promise.resolve(A.root());
+    const root=norm(value);
+    if(!root)throw new Error('A.root returned an empty path');
+    return root;
+  }
+  function readSavedPins(kind){
+    const key=kind==='images'?'artFolders':'pinnedGameFolders';
+    if(!Array.isArray(ST[key]))ST[key]=[];
+    return ST[key];
+  }
+  function savePins(){sv('rh_st',ST);renderPinnedFolderManager()}
+  function pathName(path){return String(path||'').split('/').filter(Boolean).pop()||String(path||'/')}
+  function isImageName(name){return IX.test(String(name||''))}
+  async function walkA(selectedPath,rootName){
+    const out=[],maxFiles=120000,maxDepth=70;
+    const base=norm(selectedPath);
+    async function visit(dir,rel,depth){
+      if(depth>maxDepth||out.length>=maxFiles)return;
+      let entries=[];
+      try{entries=await listDir(dir)}catch(error){console.warn('A.list failed for',dir,error);return}
+      entries.sort((a,b)=>(Number(!!b.d)-Number(!!a.d))||String(a.n).localeCompare(String(b.n)));
+      for(const entry of entries){
+        if(!entry||!entry.n)continue;
+        const full=join(dir,entry.n),inside=rel?rel+'/'+entry.n:entry.n;
+        if(entry.d){await visit(full,inside,depth+1)}
+        else{
+          out.push({path:rootName+'/'+inside,name:entry.n,absolutePath:full,native:true,size:Number(entry.s)||0});
+          if(out.length>=maxFiles)break;
+        }
+      }
+    }
+    await visit(base,'',0);
+    return out;
+  }
+
+  let browserDialog=null,browserMode='games',browserPath='',browserRoot='',browserVolumeRoot='',browserBusy=false;
+  let browserVolumes=[],browserStorageHome=false,browserPreviousPath='';
+  async function discoverStorageVolumes(internalRoot){
+    const found=[],seen=new Set();
+    const add=async(path,name,kind)=>{
+      const candidate=norm(path);if(!candidate||seen.has(candidate))return;
+      try{await listDir(candidate);seen.add(candidate);found.push({path:candidate,name:String(name||pathName(candidate)),kind:kind||'external'})}catch(e){}
+    };
+    await add(internalRoot,txt('الذاكرة الداخلية','Internal storage'),'internal');
+    // Keep the conventional primary-storage path as another discoverable alias when readable.
+    await add('/storage/emulated/0',txt('الذاكرة الداخلية','Internal storage'),'internal');
+    // Android shared storage usually exposes removable SD cards under /storage/<UUID>.
+    try{
+      const storageEntries=await listDir('/storage');
+      for(const entry of storageEntries){
+        if(!entry||!entry.d||!entry.n)continue;
+        const name=String(entry.n),lower=name.toLowerCase();
+        if(lower==='self')continue;
+        const candidate=lower==='emulated'?'/storage/emulated/0':'/storage/'+name;
+        if(norm(candidate)===norm(internalRoot))continue;
+        const label=lower==='emulated'?txt('الذاكرة الداخلية','Internal storage'):(/^[0-9a-f]{4}-[0-9a-f]{4}$/i.test(name)?txt('بطاقة SD','SD card')+' · '+name:name);
+        await add(candidate,label,lower==='emulated'?'internal':'external');
+      }
+    }catch(e){/* Some Android builds hide /storage; keep the internal volume available. */}
+    // Some devices expose removable volumes through this alias; use only if readable.
+    try{
+      const mediaEntries=await listDir('/mnt/media_rw');
+      for(const entry of mediaEntries){
+        if(!entry||!entry.d||!entry.n)continue;
+        await add('/storage/'+entry.n,txt('بطاقة خارجية','External storage')+' · '+entry.n,'external');
+      }
+    }catch(e){}
+    return found;
+  }
+  function currentVolumeRootFor(path){
+    const target=norm(path);
+    const matches=browserVolumes.filter(v=>target===v.path||target.startsWith(v.path+'/')).sort((a,b)=>b.path.length-a.path.length);
+    if(matches.length)return matches[0];
+    const parts=target.split('/').filter(Boolean);
+    if(parts[0]==='storage'&&parts[1]){
+      const external=parts[1].toLowerCase()!=='emulated';
+      const root=external?'/storage/'+parts[1]:'/storage/emulated/0';
+      return {path:root,name:external?txt('بطاقة تخزين خارجية','External storage'):txt('الذاكرة الداخلية','Internal storage'),kind:external?'external':'internal'};
+    }
+    return {path:browserRoot,name:txt('الذاكرة الداخلية','Internal storage'),kind:'internal'};
+  }
+  function ensureDialog(){
+    if(browserDialog)return browserDialog;
+    browserDialog=document.createElement('dialog');browserDialog.id='rpAFileBrowser';
+    browserDialog.innerHTML=`
+      <h2 id="rpABrowserTitle">تصفح ملفات الجهاز</h2>
+      <p id="rpABrowserHelp" style="margin:6px 0 10px">اختر مجلدًا من مساحة الملفات التي يتيحها جسر A.</p>
+      <div class="row" style="margin:0 0 8px;flex-wrap:wrap">
+        <button type="button" class="bn" id="rpABack">⬅ رجوع</button>
+        <button type="button" class="bn" id="rpARoot">جذر المجلد</button>
+        <button type="button" class="bn" id="rpAStorage">💾 وحدات التخزين</button>
+      </div>
+      <code id="rpACurrentPath" style="margin-bottom:8px"></code>
+      <div id="rpAPinned" style="display:flex;flex-direction:column;gap:6px;margin:8px 0"></div>
+      <div id="rpAEntries" style="display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow:auto;padding:2px"></div>
+      <div class="row">
+        <button type="button" class="bn" id="rpAPin">📌 تثبيت المسار</button>
+        <button type="button" class="bn p" id="rpASelect">اختيار هذا المجلد</button>
+      </div>
+      <div class="row"><button type="button" class="bn" id="rpAClose">إلغاء</button></div>`;
+    document.body.appendChild(browserDialog);
+    $('rpABack').onclick=()=>{
+      if(browserBusy)return;
+      if(browserStorageHome){browserStorageHome=false;browserPath=browserPreviousPath||browserVolumeRoot||browserRoot;renderBrowser();return}
+      if(browserPath!==browserVolumeRoot){
+        const slash=browserPath.lastIndexOf('/');
+        browserPath=slash>=0?browserPath.slice(0,slash):browserVolumeRoot;
+        if(!browserPath||!(browserPath===browserVolumeRoot||browserPath.startsWith(browserVolumeRoot+'/')))browserPath=browserVolumeRoot;
+        renderBrowser();return;
+      }
+      if(browserVolumeRoot!==browserRoot){browserPreviousPath=browserPath;browserStorageHome=true;renderBrowser();return}
+      browserDialog.close();
+    };
+    $('rpARoot').onclick=()=>{if(!browserBusy){browserStorageHome=false;browserPath=browserVolumeRoot||browserRoot;renderBrowser()}};
+    $('rpAStorage').onclick=()=>{if(browserBusy)return;browserPreviousPath=browserPath;browserStorageHome=true;renderBrowser()};
+    $('rpAClose').onclick=()=>browserDialog.close();
+    $('rpAPin').onclick=()=>pinCurrentFolder();
+    $('rpASelect').onclick=()=>chooseCurrentFolder();
+    return browserDialog;
+  }
+  function pinCurrentFolder(){
+    const kind=browserMode==='images'?'images':'games',arr=readSavedPins(kind),path=norm(browserPath);
+    if(!path)return;
+    const existing=arr.find(x=>x&&norm(x.path)===path);
+    if(!existing)arr.push({path,name:pathName(path),pinnedAt:Date.now()});
+    savePins();toast(txt('تم تثبيت المجلد للوصول السريع.','Folder pinned for quick access.'));renderBrowser();
+  }
+  async function openPinned(path){
+    if(!path)return;
+    browserPath=norm(path);browserStorageHome=false;browserVolumeRoot=currentVolumeRootFor(browserPath).path;
+    try{await listDir(browserPath);renderBrowser()}catch(e){toast(txt('تعذر فتح المجلد المثبّت أو لم يعد متاحًا.','Could not open this pinned folder; it may no longer be available.'))}
+  }
+  async function renderBrowser(){
+    const d=ensureDialog();
+    $('rpACurrentPath').textContent=browserStorageHome?txt('وحدات التخزين المتاحة','Available storage locations'):browserPath;
+    $('rpABrowserTitle').textContent=browserStorageHome?txt('اختيار وحدة التخزين','Choose storage'):browserMode==='images'?txt('اختيار مجلد صور الألعاب','Choose artwork folder'):txt('اختيار مجلد الألعاب الأساسي','Choose a game folder');
+    $('rpABrowserHelp').textContent=browserStorageHome?txt('اختر الذاكرة الداخلية أو بطاقة SD الخارجية إن كانت متاحة ومسموحًا بالوصول إليها.','Choose internal storage or an external SD card if it is available and accessible.'):browserMode==='images'?txt('تصفّح واختر مجلد الصور. سيتم حفظ مساره لاستخدام صوره مع الألعاب.','Browse and choose an artwork folder. Its path will be saved for matching game images.'):txt('تصفّح واختر مجلد ألعاب. سيُضاف كمكتبة مستقلة مع الاحتفاظ بباقي المكتبات.','Browse and choose a game folder. It will be added as a separate library without replacing other libraries.');
+    $('rpASelect').textContent=browserMode==='images'?txt('اعتماد مجلد الصور','Use artwork folder'):txt('اختيار وإضافة مكتبة الألعاب','Add game library');
+    $('rpAPin').textContent=txt('📌 تثبيت المسار','📌 Pin this folder');
+    $('rpARoot').textContent=browserVolumeRoot&&browserVolumes.find(v=>v.path===browserVolumeRoot)?.kind==='external'?txt('جذر بطاقة التخزين','Storage root'):txt('جذر الذاكرة الداخلية','Internal root');
+    $('rpAStorage').textContent=txt('💾 وحدات التخزين','💾 Storage locations');
+    $('rpABack').disabled=browserBusy||(!browserStorageHome&&browserPath===browserVolumeRoot&&browserVolumeRoot===browserRoot);
+    $('rpARoot').disabled=browserBusy||browserStorageHome;
+    $('rpASelect').disabled=browserBusy||browserStorageHome;$('rpAPin').disabled=browserBusy||browserStorageHome;
+    $('rpAStorage').disabled=browserBusy;
+    const pinned=readSavedPins(browserMode==='images'?'images':'games');
+    const pinnedBox=$('rpAPinned');pinnedBox.innerHTML='';
+    if(pinned.length){
+      const title=document.createElement('strong');title.textContent=txt('المجلدات المثبّتة','Pinned folders');pinnedBox.appendChild(title);
+      pinned.forEach(item=>{
+        const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:center';
+        const open=document.createElement('button');open.type='button';open.className='bn';open.style.textAlign='start';open.textContent='📌 '+(item.name||pathName(item.path));open.title=item.path;open.onclick=()=>openPinned(item.path);
+        const remove=document.createElement('button');remove.type='button';remove.className='bn warn';remove.style.flex='0 0 auto';remove.textContent='×';remove.title=txt('إزالة التثبيت','Unpin');remove.onclick=()=>{const arr=readSavedPins(browserMode==='images'?'images':'games');ST[browserMode==='images'?'artFolders':'pinnedGameFolders']=arr.filter(x=>norm(x&&x.path)!==norm(item.path));if(browserMode==='images'&&ST.artworkFiles){for(const k of Object.keys(ST.artworkFiles)){if(String(ST.artworkFiles[k]).startsWith(norm(item.path)+'/')){delete ST.artworkFiles[k];delete ART_IMG[k]}}}savePins();renderBrowser()};
+        row.append(open,remove);pinnedBox.appendChild(row);
+      });
+    }
+    const box=$('rpAEntries');box.innerHTML=`<div style="padding:10px;color:var(--m)">${esc(txt('جارٍ قراءة المجلد…','Reading folder…'))}</div>`;
+    if(browserStorageHome){
+      box.innerHTML='';
+      if(!browserVolumes.some(v=>v.kind==='external')){const empty=document.createElement('p');empty.style.cssText='font-size:12px;opacity:.75;line-height:1.6';empty.textContent=txt('لم تظهر بطاقة خارجية يمكن الوصول إليها. تأكد من تركيب بطاقة SD وتفعيل صلاحية التخزين في إعدادات المشروع.','No accessible external card was detected. Check that an SD card is mounted and storage permission is enabled in project settings.');box.appendChild(empty)}
+      browserVolumes.forEach(volume=>{
+        const button=document.createElement('button');button.type='button';button.className='bn';button.style.cssText='text-align:start;min-height:46px;display:flex;justify-content:space-between;gap:8px;align-items:center';
+        const label=document.createElement('span');label.textContent=(volume.kind==='internal'?'📱 ':'💳 ')+volume.name;
+        const path=document.createElement('small');path.textContent=volume.path;path.dir='ltr';path.style.cssText='opacity:.7;overflow-wrap:anywhere;text-align:end';
+        button.append(label,path);button.onclick=()=>{if(browserBusy)return;browserStorageHome=false;browserVolumeRoot=volume.path;browserPath=volume.path;renderBrowser()};box.appendChild(button);
+      });
+      return;
+    }
+    let entries=[];
+    try{entries=await listDir(browserPath)}catch(error){box.innerHTML=`<p>${esc(txt('تعذرت قراءة هذا المسار. جرّب الرجوع إلى وحدات التخزين أو راجع أذونات الوصول.','Could not read this path. Return to storage locations or check access permissions.'))}</p>`;return}
+    entries=entries.filter(x=>x.d).sort((a,b)=>String(a.n).localeCompare(String(b.n)));
+    box.innerHTML='';
+    if(!entries.length){const empty=document.createElement('p');empty.textContent=txt('لا توجد مجلدات فرعية هنا. يمكنك اختيار هذا المجلد نفسه.','No subfolders here. You can choose this folder.');box.appendChild(empty)}
+    entries.forEach(entry=>{
+      const button=document.createElement('button');button.type='button';button.className='bn';button.style.cssText='text-align:start;direction:ltr;min-height:42px';button.textContent='📁 '+entry.n+(Number(entry.s)>0?'  ('+entry.s+')':'');
+      button.onclick=()=>{if(browserBusy)return;browserPath=join(browserPath,entry.n);renderBrowser()};box.appendChild(button);
+    });
+  }
+  async function openBrowser(mode){
+    if(!hasA())return false;
+    try{
+      browserRoot=await rootPath();browserVolumes=await discoverStorageVolumes(browserRoot);
+      browserVolumeRoot=browserRoot;browserPath=browserRoot;browserStorageHome=false;browserMode=mode==='images'?'images':'games';
+      ensureDialog();await renderBrowser();if(!browserDialog.open)browserDialog.showModal();return true;
+    }catch(error){toast(txt('تعذر فتح متصفح الملفات: ','Could not open file browser: ')+String(error&&error.message||error));return false}
+  }
+  window.__rpOpenAFileBrowser=openBrowser;
+  async function chooseCurrentFolder(){
+    if(browserBusy)return;
+    browserBusy=true;$('rpASelect').disabled=true;$('rpAPin').disabled=true;
+    const selected=norm(browserPath),name=pathName(selected),mode=browserMode;
+    try{
+      const entries=await listDir(selected);
+      if(mode==='images'){
+        await saveArtworkFolder(selected,name);
+      }else{
+        toast(txt('جارٍ فحص مجلد الألعاب وإضافة المكتبة…','Scanning the game folder and adding its library…'));
+        const items=await walkA(selected,name);
+        if(!items.some(item=>!isImageName(item.name)&&isRomFile(item.name))){toast(txt('لم أجد ملفات ألعاب في هذا المجلد.','No game files were found in this folder.'));return}
+        const pins=readSavedPins('games');if(!pins.some(x=>norm(x.path)===selected))pins.push({path:selected,name,pinnedAt:Date.now()});
+        if(!ST.artworkFiles||typeof ST.artworkFiles!=='object')ST.artworkFiles={};
+        const ranks={png:0,jpg:1,jpeg:1,webp:2,gif:3,bmp:4,avif:5,svg:6};
+        for(const item of items.filter(x=>isImageName(x.name))){
+          const key=artworkKey(item.name),ext=(item.name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
+          if(key&&!ST.artworkFiles[key]){ST.artworkFiles[key]=item.absolutePath}
+        }
+        ST.aFileBridgeActive=true;sv('rh_st',ST);
+        try{await scan(items,selected)}finally{ST.aFileBridgeActive=false;sv('rh_st',ST)}
+        savePins();updateAFileStatus(selected);updateArtFolderStatus();render();
+      }
+      browserDialog.close();
+    }catch(error){toast(txt('تعذر اعتماد المجلد: ','Could not use this folder: ')+String(error&&error.message||error))}
+    finally{browserBusy=false;if(browserDialog&&browserDialog.open)renderBrowser()}
+  }
+  async function saveArtworkFolder(path,name){
+    const selected=norm(path);if(!selected)return;
+    const files=await walkA(selected,name),images=files.filter(x=>isImageName(x.name));
+    if(!images.length){toast(txt('لم أجد صورًا داخل هذا المجلد.','No images were found in this folder.'));return}
+    if(!Array.isArray(ST.artFolders))ST.artFolders=[];
+    const existing=ST.artFolders.find(x=>x&&norm(x.path)===selected);
+    if(!existing)ST.artFolders.push({path:selected,name,pinnedAt:Date.now()});
+    if(!ST.artworkFiles||typeof ST.artworkFiles!=='object')ST.artworkFiles={};
+    const ranks={png:0,jpg:1,jpeg:1,webp:2,gif:3,bmp:4,avif:5,svg:6},chosen={};
+    for(const item of images){
+      const key=artworkKey(item.name);if(!key||!item.absolutePath)continue;
+      const ext=(item.name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'',rank=ranks[ext]??20;
+      if(!chosen[key]||rank<chosen[key].rank)chosen[key]={path:item.absolutePath,rank,name:item.name};
+    }
+    let loaded=0;
+    for(const [key,value] of Object.entries(chosen)){
+      ST.artworkFiles[key]=value.path;
+      try{
+        const blob=await readNativeBlob(value.path);
+        if(ART_IMG[key]&&String(ART_IMG[key]).startsWith('blob:'))URL.revokeObjectURL(ART_IMG[key]);
+        ART_IMG[key]=URL.createObjectURL(blob);loaded++;
+      }catch(error){console.warn('Artwork image could not be read by A.readBase64:',value.path,error)}
+    }
+    try{localStorage.setItem('rh_art_folder_name',name||'Artwork folder')}catch(e){}
+    savePins();sv('rh_st',ST);render();updateArtFolderStatus();
+    toast(txt('تم حفظ مجلد الصور: ','Artwork folder saved: ')+name+' ('+loaded+')');
+  }
+  function updateAFileStatus(path){
+    const status=$('nativeFolderStatus');if(!status)return;
+    const libs=Array.isArray(ST.romFolders)?ST.romFolders.length:0;
+    status.textContent=txt('✅ تصفح الملفات عبر جسر A متاح. اخترت: ','✅ A file browser is ready. Selected: ')+(path||'—')+' · '+txt('مكتبات الألعاب: ','Game libraries: ')+libs;
+  }
+  function renderPinnedFolderManager(){
+    const host=$('rpPinnedFoldersHost');if(!host)return;
+    host.innerHTML='';
+    const en=LNG==='en';
+    const groups=[['pinnedGameFolders',en?'Pinned game folders':'مجلدات الألعاب المثبّتة','games'],['artFolders',en?'Artwork folders':'مجلدات الصور المثبّتة','images']];
+    groups.forEach(([key,title,mode])=>{
+      const heading=document.createElement('strong');heading.textContent=title;host.appendChild(heading);
+      const arr=Array.isArray(ST[key])?ST[key]:[];
+      if(!arr.length){const p=document.createElement('p');p.style.cssText='font-size:12px;opacity:.7;margin:5px 0 9px';p.textContent=en?'No folders saved.':'لا توجد مجلدات محفوظة.';host.appendChild(p);return}
+      arr.forEach(item=>{
+        const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:center;margin:6px 0';
+        const open=document.createElement('button');open.type='button';open.className='bn';open.textContent='📌 '+(item.name||pathName(item.path));open.style.textAlign='start';open.title=item.path;open.onclick=()=>openBrowserAtPath(item.path,mode);
+        const remove=document.createElement('button');remove.type='button';remove.className='bn warn';remove.style.flex='0 0 auto';remove.textContent=en?'Unpin':'إزالة';remove.onclick=()=>{ST[key]=arr.filter(x=>norm(x.path)!==norm(item.path));if(mode==='images'&&ST.artworkFiles){for(const k of Object.keys(ST.artworkFiles)){if(String(ST.artworkFiles[k]).startsWith(norm(item.path).replace(/\/$/,'')+'/')){delete ST.artworkFiles[k];delete ART_IMG[k]}}updateArtFolderStatus();render()}sv('rh_st',ST);renderPinnedFolderManager()};
+        row.append(open,remove);host.appendChild(row);
+      });
+    });
+  }
+  async function openBrowserAtPath(path,mode){
+    if(!hasA())return;
+    try{browserRoot=await rootPath();browserVolumes=await discoverStorageVolumes(browserRoot);browserMode=mode;browserPath=norm(path);browserVolumeRoot=currentVolumeRootFor(browserPath).path;browserStorageHome=false;await listDir(browserPath);ensureDialog();await renderBrowser();browserDialog.showModal()}catch(e){toast(txt('المجلد المحفوظ لم يعد متاحًا.','The saved folder is no longer available.'))}
+  }
+
+  // Build the V3 A-root browser controls and retain the multi-library manager host.
+  const box=$('nativeFolderAccessBox');
+  if(box){
+    box.innerHTML='<strong>تصفح ملفات الجهاز / Android file browser</strong><p id="nativeFolderStatus" style="margin:7px 0;line-height:1.6"></p><div class="row" style="margin-top:8px"><button class="bn" id="nativeFolderChoose" type="button">➕ إضافة مجلد ألعاب أساسي</button></div>';
+    const pinned=document.createElement('div');pinned.id='rpPinnedFoldersHost';pinned.style.cssText='margin-top:12px;padding-top:10px;border-top:1px solid var(--m)';
+    box.insertAdjacentElement('afterend',pinned);
+  }
+  const nativeButton=$('nativeFolderChoose');if(nativeButton)nativeButton.onclick=async()=>{const opened=await openBrowser('games');if(!opened)toast(txt('تعذر فتح متصفح الملفات عبر جسر A.','Could not open the A bridge file browser.'))};
+  const topButton=$('bp');if(topButton)topButton.onclick=async()=>{const opened=await openBrowser('games');if(!opened)toast(txt('تعذر فتح متصفح الملفات عبر جسر A.','Could not open the A bridge file browser.'))};
+  const artButton=$('pickArtDir');if(artButton)artButton.onclick=async()=>{const opened=await openBrowser('images');if(!opened)toast(txt('تعذر فتح متصفح الصور عبر جسر A.','Could not open the A artwork browser.'))};
+  const clearArt=$('clearArtDir');if(clearArt)clearArt.onclick=async()=>{
+    ST.artFolders=[];ST.artworkFiles={};
+    Object.values(ART_IMG).forEach(url=>{try{if(String(url).startsWith('blob:'))URL.revokeObjectURL(url)}catch(e){}});
+    ART_IMG={};sv('rh_st',ST);try{localStorage.removeItem('rh_art_folder_name')}catch(e){}
+    render();updateArtFolderStatus();renderPinnedFolderManager();toast(t('artCleared'));
+  };
+  const oldUpdateArtStatus=updateArtFolderStatus;
+  updateArtFolderStatus=function(){
+    const names=(Array.isArray(ST.artFolders)?ST.artFolders:[]).map(x=>x&&x.name).filter(Boolean);
+    const box=$('artDirStatus');if(box)box.textContent=names.length?txt('المجلدات المحفوظة: ','Saved folders: ')+names.join('، '):t('artNone');
+    if(!hasA()&&oldUpdateArtStatus&&!names.length)oldUpdateArtStatus();
+  };
+  const oldApplyLang=applyLang;
+  applyLang=function(){if(oldApplyLang)oldApplyLang();renderPinnedFolderManager();updateArtFolderStatus();};
+  // Store A-file-backed artwork paths as launch-icon sources when a matching title exists.
+  if(typeof rpShortcutIconPath==='function'){
+    const oldShortcutIcon=rpShortcutIconPath;
+    rpShortcutIconPath=function(game){
+      try{const path=ST.artworkFiles&&ST.artworkFiles[artworkKey(game&&game.t)];if(path)return String(path)}catch(e){}
+      return oldShortcutIcon(game);
+    };
+  }
+  if(hasA()){
+    try{const initial=norm(A.root());updateAFileStatus(initial)}catch(e){updateAFileStatus('')}
+  }else if($('nativeFolderStatus'))$('nativeFolderStatus').textContent=txt('جسر A غير متاح. يمكن استخدام اختيار المجلدات في المتصفح عند توفره.','A bridge is unavailable. Use the browser folder picker if supported.');
+  renderPinnedFolderManager();updateArtFolderStatus();
+  window.openRetroPlayAFileBrowser=openBrowser;
+  window.renderRetroPlayPinnedFolders=renderPinnedFolderManager;
+})();
+</script>
+<script>
+/* RetroPlay native standalone-emulator launcher. Uses A.launch only; no legacy intent:// URLs.
+   Native contract: if data / x.bootPath is an absolute filesystem path, A.launch must convert it
+   to a FileProvider content:// URI and add FLAG_GRANT_READ_URI_PERMISSION before starting the target.
+   Existing content:// URIs must be preserved and granted as-is. */
+(function retroPlayNativeEmulatorLaunch(){
+  'use strict';
+  if(typeof tap!=='function'||!$('dl')||!$('ds'))return;
+  const PKG_PSP='org.ppsspp.ppsspp', PKG_PSP_GOLD='org.ppsspp.ppssppgold', PKG_DUCK='com.github.stenzek.duckstation';
+  const TXT=(ar,en)=>LNG==='en'?en:ar;
+  const modal=$('dl');
+  const prefLabel=$('pspPrefLabel')||document.createElement('label');
+  prefLabel.id='pspPrefLabel';
+  prefLabel.textContent=TXT('مشغّل الألعاب الافتراضي','Default game player');
+  let pref=$('splayer');
+  if(!pref){
+    pref=document.createElement('select');pref.id='splayer';
+    const group=$('settingsEmulators')||$('ds');
+    group.append(prefLabel,pref);
+  }else if(!prefLabel.parentElement){pref.parentElement.insertBefore(prefLabel,pref);}
+  const opts=[
+    ['ask',TXT('اسألني عند تشغيل كل لعبة','Ask for each game')],
+    ['retroarch','RetroArch'],
+    ['ppsspp',TXT('PPSSPP (مجاني)','PPSSPP (Free)')],
+    ['gold','PPSSPP Gold'],
+    ['duckstation','DuckStation (PS1)']
+  ];
+  pref.innerHTML=opts.map(([v,label])=>`<option value="${v}">${label}</option>`).join('');
+  if(typeof ST.pspPlayer!=='string'||!['ask','retroarch','ppsspp','gold','duckstation'].includes(ST.pspPlayer)&&!ST.pspPlayer.startsWith('custom:'))ST.pspPlayer='ask';
+  pref.value=ST.pspPlayer||'ask';
+  let hint=$('pspPrefHint');
+  if(!hint){hint=document.createElement('p');hint.id='pspPrefHint';hint.className='settings-note';pref.insertAdjacentElement('afterend',hint)}
+  hint.textContent=TXT('اختيار PPSSPP لألعاب PSP وDuckStation لألعاب PS1. يحتاج الجسر تحويل مسار الملف إلى content:// ومنح صلاحية القراءة للتطبيق المستهدف.','Choose PPSSPP for PSP and DuckStation for PS1. The native bridge must convert file paths to content:// URIs and grant the target app read access.');
+
+  let row=$('rpNativeEmulatorChoices');
+  if(!row){
+    row=document.createElement('div');row.id='rpNativeEmulatorChoices';row.className='row';row.style.display='none';
+    const raButtons=$('l32')&&$('l32').parentElement;
+    if(raButtons)raButtons.insertAdjacentElement('afterend',row);else modal.appendChild(row);
+  }
+  row.innerHTML='<button type="button" class="bn p" id="rpChoosePpsspp">🎮 PPSSPP</button><button type="button" class="bn k" id="rpChooseGold">🌟 PPSSPP Gold</button><button type="button" class="bn" id="rpChooseDuck">🎮 DuckStation</button>';
+  const pspBtn=$('rpChoosePpsspp'),goldBtn=$('rpChooseGold'),duckBtn=$('rpChooseDuck');
+
+  const absolutePath=value=>{
+    let p=String(value||'').trim().replace(/\\/g,'/');
+    if(p.startsWith('file://'))p=p.slice(7);
+    return p.startsWith('/')?p:'';
+  };
+  function sourceFor(game){
+    const nativeUri=String(game&&game.uri||'').trim();
+    if(/^content:\/\//i.test(nativeUri))return nativeUri;
+    const built=typeof buildRomPath==='function'?buildRomPath(game):'';
+    return absolutePath(built)||absolutePath(game&&game.absolutePath)||absolutePath(nativeUri);
+  }
+  function installed(pkg){
+    try{if(window.A&&typeof A.has==='function'){const v=A.has(pkg);if(v===false||v===0||v==='false')return false;if(v===true||v===1||v==='true')return true}}catch(e){}
+    return null;
+  }
+  function launchNative(game,kind){
+    if(!game){toast(TXT('لم يتم تحديد لعبة.','No game was selected.'));return false}
+    if(!window.A||typeof A.launch!=='function'){
+      toast(TXT('جسر A.launch غير متاح. لا توجد طريقة تشغيل أصلية بديلة مفعّلة.','A.launch is unavailable. No legacy launcher fallback is enabled.'));return false;
+    }
+    const pkg=kind==='gold'?PKG_PSP_GOLD:kind==='duckstation'?PKG_DUCK:PKG_PSP;
+    const source=sourceFor(game);
+    if(!source){toast(TXT('تعذر تحديد مسار كامل للعبة. راجع مسار مكتبة الألعاب.','Could not resolve the game file path. Check the game-library path.'));if(typeof openSet==='function')openSet();return false}
+    const cls=kind==='duckstation'?'com.github.stenzek.duckstation.EmulationActivity':'org.ppsspp.ppsspp.PpssppActivity';
+    const payload={pkg,cls,act:'android.intent.action.VIEW',data:source,type:'application/octet-stream',x:{}};
+    if(kind==='duckstation')payload.x={bootPath:source,resumeState:false};
+    const available=installed(pkg);
+    if(available===false){toast(TXT('المحاكي غير مثبت: ','Emulator is not installed: ')+pkg);return false}
+    if(modal.open)modal.close();row.style.display='none';
+    toast(TXT('🚀 جارٍ فتح اللعبة في ','🚀 Opening game in ')+(kind==='duckstation'?'DuckStation':kind==='gold'?'PPSSPP Gold':'PPSSPP')+'…',1200,false);
+    try{
+      const result=A.launch(JSON.stringify(payload));
+      if(result===false||result===0){toast(TXT('رفض جسر أندرويد طلب التشغيل.','Android bridge rejected the launch request.'));return false}
+      if(result&&typeof result.then==='function')result.then(value=>{if(value===false||value===0)toast(TXT('فشل تشغيل المحاكي.','Could not launch the emulator.'))}).catch(error=>toast(String(error&&error.message||error)));
+      return true;
+    }catch(error){toast(TXT('خطأ تشغيل: ','Launch error: ')+String(error&&error.message||error));return false}
+  }
+  window.__retroPlayLaunchNativeEmulator=launchNative;
+  function systemOf(game){
+    return [game&&game.p,game&&game.t,game&&game.libraryName,game&&game.romRelativePath,game&&game.dir,typeof sysOf==='function'&&game?sysOf(game.p):'']
+      .filter(Boolean).join(' / ').toLowerCase().replace(/[._-]+/g,' ');
+  }
+  function isPsp(game){
+    const text=systemOf(game),ext=(String(game&&game.p||'').match(/\.([^.\/]+)$/)||[])[1]?.toLowerCase()||'';
+    // Keep PSP detection specific; PlayStation Portable must never be classified as PS1.
+    return /\bpsp\b|playstation[\s_-]*portable|portable[\s_-]*playstation/.test(text)||ext==='cso';
+  }
+  function isPs1(game){
+    const text=systemOf(game),ext=(String(game&&game.p||'').match(/\.([^.\/]+)$/)||[])[1]?.toLowerCase()||'';
+    // PSP is a separate platform even though its name contains "PlayStation".
+    if(isPsp(game))return false;
+    // Detect PS1 from the same path/library metadata for internal and external storage.
+    if(/\bps1\b|\bpsx\b|psone|play[\s_-]*station[\s_-]*1|\bplaystation\b/.test(text))return true;
+    // Common PS1 disc formats when a library folder has a generic name.
+    return ['cue','ccd','mds','mdf'].includes(ext);
+  }
+  function savePlayer(kind){ST.pspPlayer=kind;ST.rem='';sv('rh_st',ST);pref.value=kind}
+  function showChoices(game){
+    const psp=isPsp(game),ps1=isPs1(game);
+    // Match the internal-storage behavior exactly: PPSSPP is PSP-only;
+    // DuckStation is PS1-only. The ordinary RetroArch choices remain unchanged.
+    pspBtn.style.display=psp?'':'none';
+    goldBtn.style.display=psp?'':'none';
+    duckBtn.style.display=ps1?'':'none';
+    row.style.display=(psp||ps1)&&modal.open?'flex':'none';
+  }
+  function choose(kind){if($('lr').checked)savePlayer(kind);else if(pref.value!==ST.pspPlayer)pref.value=ST.pspPlayer||'ask';launchNative(cur,kind)}
+  pspBtn.onclick=()=>choose('ppsspp');goldBtn.onclick=()=>choose('gold');duckBtn.onclick=()=>choose('duckstation');
+
+  const previousTap=tap;
+  tap=function(game){
+    const custom=typeof effectiveCustom==='function'?effectiveCustom(game&&game.p):null;
+    if(custom&&['ppsspp','gold','duckstation'].includes(custom.pkgMode)){
+      cur={...game,sy:sysOf(game.p)};return launchNative(cur,custom.pkgMode);
+    }
+    if(ST.pspPlayer==='ppsspp'||ST.pspPlayer==='gold'){
+      cur={...game,sy:sysOf(game.p)};return launchNative(cur,ST.pspPlayer);
+    }
+    if(ST.pspPlayer==='duckstation'&&isPs1(game)){
+      cur={...game,sy:sysOf(game.p)};return launchNative(cur,'duckstation');
+    }
+    previousTap(game);
+    if(ST.pspPlayer==='ask'&&modal.open)showChoices(game);else row.style.display='none';
+  };
+
+  const previousCustomOpen=window.__rpOpenInCustomApp;
+  window.__rpOpenInCustomApp=function(game,pkg){
+    if(pkg===PKG_PSP)return launchNative(game,'ppsspp');
+    if(pkg===PKG_PSP_GOLD)return launchNative(game,'gold');
+    if(pkg===PKG_DUCK)return launchNative(game,'duckstation');
+    return typeof previousCustomOpen==='function'?previousCustomOpen(game,pkg):false;
+  };
+
+  const oldOpenSet=openSet;
+  openSet=async function(){await oldOpenSet();if([...pref.options].some(o=>o.value===(ST.pspPlayer||'ask')))pref.value=ST.pspPlayer||'ask'};
+  $('sok').addEventListener('click',()=>{const value=pref.value;if(['ask','retroarch','ppsspp','gold','duckstation'].includes(value)||value.startsWith('custom:')){ST.pspPlayer=value;if(value!=='retroarch')ST.rem='';sv('rh_st',ST)}});
+  $('sa').addEventListener('click',()=>{ST.pspPlayer='ask';ST.rem='';sv('rh_st',ST);pref.value='ask'});
+  const oldApplyLang=applyLang;
+  applyLang=function(){oldApplyLang();prefLabel.textContent=TXT('مشغّل الألعاب الافتراضي','Default game player');hint.textContent=TXT('اختيار PPSSPP لألعاب PSP وDuckStation لألعاب PS1. يحتاج الجسر تحويل مسار الملف إلى content:// ومنح صلاحية القراءة للتطبيق المستهدف.','Choose PPSSPP for PSP and DuckStation for PS1. The native bridge must convert file paths to content:// URIs and grant the target app read access.')};
+})();
+</script>
+
+<script>
+/* RetroPlay organized-settings captions and shared launch-path diagnostics. */
+(function retroPlayOrganizedSettingsFinal(){
+  const titles={
+    settingsGeneral:['عام','General'],settingsEmulators:['إعدادات المحاكيات','Emulators & launch packages'],
+    settingsArtwork:['صور الألعاب','Game artwork'],settingsFiles:['تنظيم الملفات','File filtering'],settingsBackup:['النسخ الاحتياطي','Backup & restore']
+  };
+  function updateTitles(){
+    const en=LNG==='en';
+    Object.entries(titles).forEach(([id,labels])=>{
+      const sec=$(id),strong=sec&&sec.querySelector('.settings-section-title strong'),small=sec&&sec.querySelector('.settings-section-title small');
+      if(strong)strong.textContent=labels[en?1:0];
+      if(small)small.textContent=labels[en?0:1];
+    });
+    const pathNote=$('#settingsGeneral .settings-note');
+    if(pathNote)pathNote.textContent=en
+      ?'The saved main ROM path is combined with the selected game’s relative folders and filename before launching.'
+      :'يتم دمج مسار ROM الرئيسي المحفوظ مع مجلدات اللعبة الفرعية واسم ملفها قبل التشغيل.';
+    const emNote=$('#settingsEmulators .launch-path-note');
+    if(emNote)emNote.textContent=en
+      ?'RetroArch uses its native ROM/Core intent. PPSSPP uses its direct-path launch extra.'
+      :'يستخدم RetroArch أمر التشغيل الخاص به مع ROM وCore، ويستقبل PPSSPP المسار الكامل مباشرة.';
+  }
+  const em=$('settingsEmulators');
+  if(em&&!em.querySelector('.launch-path-note')){
+    const note=document.createElement('p');note.className='settings-note launch-path-note';
+    note.textContent='يتم تركيب المسار الكامل من مسار ROM الرئيسي ومجلدات اللعبة واسم الملف، ثم إرساله إلى RetroArch أو PPSSPP حسب اختيارك.';
+    em.insertBefore(note,em.querySelector('#s32')?.previousElementSibling||null);
+  }
+  const originalApply=applyLang;
+  applyLang=function(){if(originalApply)originalApply();updateTitles();};
+  updateTitles();
+})();
+</script>
+
+<script>
+/* RetroPlay cleanup: validate stale custom selections without deleting the All Emu interface. */
+(function retroPlayPreserveAllEmuPlayers(){
+  let savedPackages=[];
+  try { savedPackages=JSON.parse(localStorage.getItem('rh_custom_players')||'[]'); } catch(e) {}
+  if(!Array.isArray(savedPackages))savedPackages=[];
+  if (typeof ST !== 'undefined' && typeof ST.pspPlayer === 'string' && ST.pspPlayer.startsWith('custom:') && !savedPackages.includes(ST.pspPlayer.slice(7))) {
+    ST.pspPlayer = 'ask';
+    ST.rem = '';
+    try { sv('rh_st', ST); } catch(e) {}
+  }
+  /* The All Emu script will add configured package options after this point. */
+})();
+</script>
+
+
+
+<script>
+/* RetroPlay: Android/browser Back navigates folders first; exit only after confirmation. */
+(function retroPlayBackAndExit(){
+  'use strict';
+  const $id=id=>document.getElementById(id);
+  const exitButton=$id('exitApp');
+  if(!exitButton)return;
+
+  const exitDialog=document.createElement('dialog');
+  exitDialog.id='rpExitConfirm';
+  exitDialog.innerHTML='<h2 id="rpExitTitle">الخروج من RetroPlay؟</h2><p id="rpExitMessage">هل تريد إغلاق التطبيق الآن؟</p><div class="row"><button class="bn p" id="rpExitYes" type="button">خروج</button><button class="bn" id="rpExitNo" type="button">إلغاء</button></div>';
+  document.body.appendChild(exitDialog);
+
+  function tr(ar,en){return typeof LNG!=='undefined'&&LNG==='en'?en:ar}
+  function updateLabels(){
+    exitButton.textContent=tr('✖ خروج من التطبيق','✖ Exit app');
+    exitButton.title=tr('إغلاق التطبيق بعد التأكيد','Exit after confirmation');
+    $id('rpExitTitle').textContent=tr('الخروج من RetroPlay؟','Exit RetroPlay?');
+    $id('rpExitMessage').textContent=tr('هل تريد إغلاق التطبيق الآن؟','Do you want to close the app now?');
+    $id('rpExitYes').textContent=tr('خروج','Exit');
+    $id('rpExitNo').textContent=tr('إلغاء','Cancel');
+  }
+  function askExit(){updateLabels();if(!exitDialog.open)exitDialog.showModal();}
+  function exitApplication(){
+    exitDialog.close();
+    try{
+      if(window.A&&typeof A.exit==='function'){A.exit();return}
+      window.close();
+    }catch(e){}
+    setTimeout(()=>{if(typeof toast==='function')toast(tr('النظام لم يسمح بإغلاق النافذة من داخل الصفحة.','The system did not allow the page to close itself.'))},100);
+  }
+  function openDialogs(){return Array.from(document.querySelectorAll('dialog[open]')).filter(d=>d!==exitDialog)}
+  function currentDialogOpen(){return openDialogs().length>0}
+  function handleBack(){
+    if(exitDialog.open){exitDialog.close();return true}
+    // Close the topmost app dialog first (settings, emulator choice, file browser, customization).
+    const dialogs=openDialogs();
+    if(dialogs.length){const top=dialogs[dialogs.length-1];try{top.close()}catch(e){}return true}
+    if(document.fullscreenElement){try{document.exitFullscreen()}catch(e){}return true}
+    // Clear search/favorites before leaving the current library location.
+    if(typeof q!=='undefined'&&(q||fav)){q='';if($id('q'))$id('q').value='';fav=0;if(typeof render==='function')render();return true}
+    const current=typeof cwd==='string'?cwd:'';
+    const root=typeof L!=='undefined'&&L?String(L.root||''):'';
+    const atHome=!current||(root&&current===root);
+    if(!atHome){
+      const slash=current.lastIndexOf('/');
+      let parent=slash>=0?current.slice(0,slash):'';
+      if(root&&!(parent===root||parent.startsWith(root+'/')))parent=root;
+      if(parent===current)return true;
+      cwd=parent;
+      if(typeof isExcludedPath==='function'&&isExcludedPath(cwd)&&typeof visibleParent==='function')cwd=visibleParent(cwd);
+      try{sv('rh_cwd',cwd)}catch(e){}
+      if(typeof render==='function')render();
+      try{window.scrollTo(0,0)}catch(e){}
+      return true;
+    }
+    // Exit confirmation is only valid at the main/home screen.
+    askExit();
+    return true;
+  }
+
+  window.back=handleBack;
+  exitButton.addEventListener('click',askExit);
+  $id('rpExitNo').addEventListener('click',()=>exitDialog.close());
+  $id('rpExitYes').addEventListener('click',exitApplication);
+  // V3 Android shell calls the documented global back() callback.
+  // In a normal browser, keep a history sentinel so Back can navigate folders too.
+  if(!window.A){
+    try{history.pushState({retroPlayBackSentinel:true},'',location.href);
+      window.addEventListener('popstate',function(){handleBack();try{history.pushState({retroPlayBackSentinel:true},'',location.href)}catch(e){}});
+    }catch(e){}
+  }
+  // Desktop keyboard fallback. Avoid taking Escape/Backspace away from text fields.
+  document.addEventListener('keydown',function(event){
+    if(event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==='Escape'&&!currentDialogOpen()&&!exitDialog.open){if(handleBack())event.preventDefault()}
+    if(event.key==='Backspace'&&!/INPUT|TEXTAREA|SELECT/.test(event.target&&event.target.tagName||'')){if(handleBack())event.preventDefault()}
+  });
+  const previousApplyLang=typeof applyLang==='function'?applyLang:null;
+  if(previousApplyLang){applyLang=function(){previousApplyLang();updateLabels()}}
+  updateLabels();
+})();
+</script>
+
+
+
+
+<!-- All Emu extension: catalog + configurable per-app launch profiles. -->
+<script>
+/* RetroPlay custom Android app packages: package-only definitions and generic ACTION_VIEW launch. */
+(function retroPlayCustomPackageLauncher(){
+  if (typeof tap !== 'function' || typeof buildRomPath !== 'function' || !$('ds') || !$('dl')) return;
+  const TXT=(ar,en)=>LNG==='en'?en:ar;
+  const validPkg=p=>/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(String(p||'').trim());
+  let packages=ld('rh_custom_players',[]);
+  if(!Array.isArray(packages))packages=[];
+  packages=[...new Set(packages.map(x=>String(x||'').trim()).filter(validPkg))].slice(0,100);
+  let launchProfiles=ld('rh_custom_launch_profiles',{});
+  if(!launchProfiles||typeof launchProfiles!=='object'||Array.isArray(launchProfiles))launchProfiles={};
+  const normalizeProfile=(pkg)=>{
+    const p=launchProfiles[pkg]&&typeof launchProfiles[pkg]==='object'?launchProfiles[pkg]:{};
+    return {method:['auto','retroarch','view','custom'].includes(p.method)?p.method:'auto',activity:String(p.activity||''),extra:String(p.extra||''),action:['MAIN','VIEW'].includes(p.action)?p.action:'MAIN',valueMode:p.valueMode==='uri'?'uri':'path',sendMode:['path','uri','both'].includes(p.sendMode)?p.sendMode:(p.method==='custom'&&p.valueMode==='uri'?'uri':'path'),pathExtra:p.pathExtra==null?'path':String(p.pathExtra),uriExtra:p.uriExtra==null?'uri':String(p.uriExtra)};
+  };
+  const profileMethodOptions=[
+    ['auto','تلقائي حسب التطبيق / Auto detect'],['retroarch','RetroArch ROM + Core'],
+    ['view','Android ACTION_VIEW / فتح ملف'],['custom','Custom Intent / إعداد يدوي']
+  ];
+  const playerName=p=>String(p).split('.').pop()+' ('+p+')';
+  const pref=$('splayer');
+
+  // Add a package-only editor inside Settings, before backup and save/cancel controls.
+  let manager=$('customPackageManager');
+  if(!manager){
+    manager=document.createElement('div'); manager.id='customPackageManager';
+    manager.style.cssText='margin:12px 0;padding:10px;border:1px solid #00f0ff66;border-radius:8px';
+    manager.innerHTML='<label for="customPackagesInput" style="color:var(--y);margin-top:0">📱 حزم تطبيقات مخصصة / Custom app packages</label>'+
+      '<textarea id="customPackagesInput" rows="4" spellcheck="false" placeholder="com.example.emulator&#10;org.example.player" style="width:100%;min-height:85px;resize:vertical;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px;direction:ltr;text-align:left;font:12px/1.6 monospace"></textarea>'+
+      '<p id="customLaunchProfilesTitle" style="color:var(--y);font-weight:900;margin:12px 0 4px">⚙ طريقة تشغيل كل تطبيق مخصص / Launch method per app</p>'+
+      '<div id="customLaunchProfiles"></div>'+
+      '<p id="customPackagesHelp" style="margin-bottom:0">اكتب اسم الحزمة واضبط طريقة التشغيل للتطبيقات الإضافية. PPSSPP وDuckStation مدمجان بطريقة تشغيل أصلية ثابتة.</p>';
+    const emulatorGroup=$('settingsEmulators');
+    const backupLabel=[...$('ds').querySelectorAll('label')].find(el=>/Settings backup|النسخة الاحتياطية/i.test(el.textContent||''));
+    if(emulatorGroup)emulatorGroup.appendChild(manager);
+    else if(backupLabel)$('ds').insertBefore(manager,backupLabel);
+    else $('ds').appendChild(manager);
+  }
+
+  function syncOptions(){
+    if(!pref)return;
+    const savedCustom = typeof ST.pspPlayer==='string' && ST.pspPlayer.startsWith('custom:') && packages.includes(ST.pspPlayer.slice(7));
+    const selected = savedCustom ? ST.pspPlayer : (pref.value||ST.pspPlayer||'ask');
+    // Keep the built-in player options and append the additional package choices.
+    for(const opt of [...pref.options]) if(String(opt.value).startsWith('custom:')) opt.remove();
+    const en=LNG==='en';
+    for(const pkg of packages){
+      const o=document.createElement('option');o.value='custom:'+pkg;o.textContent=(en?'Custom: ':'تطبيق مخصص: ')+playerName(pkg);pref.appendChild(o);
+    }
+    if([...pref.options].some(o=>o.value===selected))pref.value=selected;
+    else if([...pref.options].some(o=>o.value===(ST.pspPlayer||'ask')))pref.value=ST.pspPlayer||'ask';
+    else pref.value='ask';
+  }
+  function updateManagerText(){
+    const help=$('customPackagesHelp');if(!help)return;
+    help.textContent=TXT('اكتب اسم الحزمة لكل تطبيق في سطر. بعد حفظ الحزم، اضبط طريقة تشغيل التطبيقات الإضافية في البطاقة الخاصة بكل تطبيق. PPSSPP وDuckStation يستخدمان التشغيل الأصلي المدمج ولا يحتاجان إعدادًا يدويًا. الإعداد لا يضمن دعم التطبيق لفتح الملفات الخارجية إذا لم يكن يدعمه.','Enter one app package per line and configure launch methods for additional apps. PPSSPP and DuckStation use the built-in native launch methods. Configuration cannot add external-file support to an app that lacks it.');
+    const title=$('customLaunchProfilesTitle');if(title)title.textContent=TXT('⚙ طريقة تشغيل كل تطبيق مخصص / Launch method per app','⚙ Launch method per app');
+  }
+
+  function renderLaunchProfiles(){
+    const box=$('customLaunchProfiles');if(!box)return;
+    box.innerHTML='';
+    if(!packages.length){box.innerHTML='<p class="profile-help">'+TXT('أضف أسماء الحزم في الحقل أعلاه ثم اضغط حفظ. افتح الإعدادات مرة أخرى لضبط طريقة التشغيل لكل حزمة.','Add package IDs above and press Save. Reopen Settings to configure each package.')+'</p>';return;}
+    const en=LNG==='en';
+    for(const pkg of packages){
+      const profile=normalizeProfile(pkg);
+      const card=document.createElement('div');card.className='custom-launch-profile';card.dataset.pkg=pkg;
+      const title=document.createElement('div');title.className='custom-launch-profile-title';title.textContent=pkg;card.appendChild(title);
+      const methodLabel=document.createElement('label');methodLabel.textContent=en?'Launch method':'طريقة التشغيل';card.appendChild(methodLabel);
+      const method=document.createElement('select');method.dataset.profileField='method';
+      for(const [value,arLabel] of profileMethodOptions){const op=document.createElement('option');op.value=value;op.textContent=en?({auto:'Auto detect by package',retroarch:'RetroArch: ROM + Core',view:'Android ACTION_VIEW file',custom:'Custom Intent settings'}[value]):arLabel;method.appendChild(op)}
+      method.value=profile.method;card.appendChild(method);
+      const fields=document.createElement('div');fields.className='profile-fields';
+      const addLabel=(text)=>{const l=document.createElement('label');l.textContent=text;fields.appendChild(l);return l};
+      addLabel(en?'Activity class (optional)':'اسم الـ Activity (اختياري)');
+      const activity=document.createElement('input');activity.type='text';activity.dataset.profileField='activity';activity.placeholder='com.example.app.MainActivity';activity.value=profile.activity;fields.appendChild(activity);
+      addLabel(en?'Intent extra key (optional)':'اسم Extra (اختياري)');
+      const extra=document.createElement('input');extra.type='text';extra.dataset.profileField='extra';extra.placeholder='customExtra';extra.value=profile.extra;fields.appendChild(extra);
+      addLabel(en?'Custom action':'Action للطريقة اليدوية');
+      const action=document.createElement('select');action.dataset.profileField='action';
+      [['MAIN',en?'MAIN — launch activity':'MAIN — فتح النشاط'],['VIEW',en?'VIEW — open a file':'VIEW — فتح ملف']].forEach(([v,label])=>{const op=document.createElement('option');op.value=v;op.textContent=label;action.appendChild(op)});action.value=profile.action;fields.appendChild(action);
+      const valueModeLabel=addLabel(en?'File reference source':'مصدر مرجع الملف');
+      const valueMode=document.createElement('select');valueMode.dataset.profileField='valueMode';
+      [['path',en?'Filesystem path':'مسار الملف'],['uri',en?'Content URI':'رابط content://']].forEach(([v,label])=>{const op=document.createElement('option');op.value=v;op.textContent=label;valueMode.appendChild(op)});valueMode.value=profile.valueMode;fields.appendChild(valueMode);
+      const sendModeLabel=addLabel(en?'Custom file sending mode':'طريقة إرسال الملف المخصص');
+      const sendMode=document.createElement('select');sendMode.dataset.profileField='sendMode';
+      [['path',en?'PATH — send filesystem path':'PATH — إرسال مسار الملف'],['uri',en?'URI — use exact SAF URI':'URI — إرسال رابط SAF الحقيقي'],['both',en?'BOTH — URI as Intent data + path and URI extras':'BOTH — الرابط في Intent والمسار والرابط في Extras']].forEach(([v,label])=>{const op=document.createElement('option');op.value=v;op.textContent=label;sendMode.appendChild(op)});sendMode.value=profile.sendMode;fields.appendChild(sendMode);
+      const pathExtraLabel=addLabel(en?'Path Extra key (BOTH mode)':'اسم Extra للمسار (وضع BOTH)');
+      const pathExtra=document.createElement('input');pathExtra.type='text';pathExtra.dataset.profileField='pathExtra';pathExtra.placeholder='path';pathExtra.value=profile.pathExtra;fields.appendChild(pathExtra);
+      const uriExtraLabel=addLabel(en?'URI Extra key (BOTH mode)':'اسم Extra للرابط (وضع BOTH)');
+      const uriExtra=document.createElement('input');uriExtra.type='text';uriExtra.dataset.profileField='uriExtra';uriExtra.placeholder='uri';uriExtra.value=profile.uriExtra;fields.appendChild(uriExtra);
+      const help=document.createElement('p');help.className='profile-help';help.textContent=en?'These profiles are only for additional apps. Built-in PPSSPP and DuckStation launchers use the native A.launch path.':'هذه الإعدادات للتطبيقات الإضافية فقط. تشغيل PPSSPP وDuckStation المدمج يستخدم A.launch مباشرة.';fields.appendChild(help);
+      card.appendChild(fields);
+      const updateFields=()=>{
+        const show=method.value==='custom';fields.style.display=show?'grid':'none';
+        const isCustom=method.value==='custom',showBoth=isCustom&&sendMode.value==='both';
+        valueModeLabel.style.display=isCustom?'block':'none';valueMode.style.display=isCustom?'block':'none';
+        sendModeLabel.style.display=isCustom?'block':'none';sendMode.style.display=isCustom?'block':'none';
+        pathExtraLabel.style.display=showBoth?'block':'none';pathExtra.style.display=showBoth?'block':'none';
+        uriExtraLabel.style.display=showBoth?'block':'none';uriExtra.style.display=showBoth?'block':'none';
+        if(isCustom){if(!action.value)action.value='MAIN';}
+      };
+      method.addEventListener('change',updateFields);sendMode.addEventListener('change',updateFields);updateFields();box.appendChild(card);
+    }
+  }
+  function saveLaunchProfilesFromUI(){
+    const box=$('customLaunchProfiles');if(!box)return;
+    for(const card of box.querySelectorAll('.custom-launch-profile')){
+      const pkg=card.dataset.pkg;if(!validPkg(pkg))continue;const get=name=>card.querySelector('[data-profile-field="'+name+'"]');
+      const method=get('method'),activity=get('activity'),extra=get('extra'),action=get('action'),valueMode=get('valueMode'),sendMode=get('sendMode'),pathExtra=get('pathExtra'),uriExtra=get('uriExtra');
+      launchProfiles[pkg]={method:method?method.value:'auto',activity:activity?activity.value.trim():'',extra:extra?extra.value.trim():'',action:action?action.value:'MAIN',valueMode:valueMode?valueMode.value:'path',sendMode:sendMode?sendMode.value:'path',pathExtra:pathExtra?pathExtra.value.trim():'path',uriExtra:uriExtra?uriExtra.value.trim():'uri'};
+    }
+    sv('rh_custom_launch_profiles',launchProfiles);
+  }
+
+  // Keep package-only custom selections valid across page reloads.
+  if(typeof ST.pspPlayer==='string'&&ST.pspPlayer.startsWith('custom:')&&!packages.includes(ST.pspPlayer.slice(7)))ST.pspPlayer='ask';
+  syncOptions();
+
+  const oldOpen=openSet;
+  openSet=async function(){
+    if(oldOpen)await oldOpen();
+    $('customPackagesInput').value=packages.join('\n');
+    syncOptions();
+    if(pref)pref.value=ST.pspPlayer||'ask';
+    updateManagerText();
+    renderLaunchProfiles();
+  };
+  $('bs').onclick=openSet;
+
+  // Store newly entered package IDs before the existing settings save handler reads the selected player.
+  const oldSave=$('sok').onclick;
+  $('sok').onclick=function(){
+    const raw=$('customPackagesInput').value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+    const invalid=raw.filter(x=>!validPkg(x));
+    if(invalid.length){toast(TXT('اسم حزمة غير صالح: اكتب اسم الحزمة مثل com.example.emulator','Invalid package ID. Enter a package like com.example.emulator.'));return;}
+    const next=[...new Set(raw)];
+    if(next.length>100){toast(TXT('الحد الأقصى 100 حزمة تطبيقات.','A maximum of 100 app packages is allowed.'));return;}
+    saveLaunchProfilesFromUI();
+    packages=next;sv('rh_custom_players',packages);
+    if(typeof ST.pspPlayer==='string'&&ST.pspPlayer.startsWith('custom:')&&!packages.includes(ST.pspPlayer.slice(7)))ST.pspPlayer='ask';
+    syncOptions();
+    if(pref && ![...pref.options].some(o=>o.value===pref.value))pref.value='ask';
+    const requestedPlayer=pref?pref.value:'ask';
+    if(oldSave)oldSave();
+    // The older PPSSPP preference saver accepts only its built-in values; restore a valid custom selection after it runs.
+    if(typeof requestedPlayer==='string'&&requestedPlayer.startsWith('custom:')&&packages.includes(requestedPlayer.slice(7))){ST.pspPlayer=requestedPlayer;ST.rem='';if(pref)pref.value=requestedPlayer;sv('rh_st',ST);}
+  };
+
+  function exactDocumentUri(g){
+    const saved=String(g&&g.uri||'');
+    return /^content:\/\//i.test(saved)?saved:'';
+  }
+  function normalizeActivity(pkg,activity,fallback){
+    let name=String(activity||'').trim()||String(fallback||'').trim();
+    if(!name)return'';
+    if(name.startsWith('.'))return pkg+name;
+    if(!name.includes('.'))return pkg+'.'+name;
+    return name;
+  }
+  // Resolve a physical path only when the exact SAF document ID comes from Android's
+  // ExternalStorageProvider. Other providers expose a document URI, not a guaranteed path.
+  function absolutePathFromDocumentUri(uri){
+    const raw=String(uri||'');
+    if(!/^content:\/\/com\.android\.externalstorage\.documents\//i.test(raw))return '';
+    const match=raw.match(/\/document\/([^/?#]+)/i);
+    if(!match)return '';
+    let id='';try{id=decodeURIComponent(match[1])}catch(e){return ''}
+    const colon=id.indexOf(':');if(colon<1)return '';
+    const volume=id.slice(0,colon),relative=id.slice(colon+1).replace(/^\/+|\/+$/g,'');
+    let base='';
+    if(volume.toLowerCase()==='primary')base='/storage/emulated/0';
+    else if(/^[0-9a-f]{4}-[0-9a-f]{4}$/i.test(volume))base='/storage/'+volume.toUpperCase();
+    if(!base||!relative)return '';
+    const parts=relative.split('/');if(parts.some(part=>!part||part==='.'||part==='..'))return '';
+    return base+'/'+parts.join('/');
+  }
+  function resolveOtherEmulatorPath(g,docUri){
+    const exact=absolutePathFromDocumentUri(docUri);if(exact)return exact;
+    const path=buildRomPath(g);
+    return path&&String(path).startsWith('/')?path:'';
+  }
+  function viewIntent(pkg,path,docUri){
+    if(docUri&&/^content:\/\//i.test(docUri)){
+      const dataUri=docUri.replace(/^content:\/\//i,'').replace(/#/g,'%23');
+      return 'intent://'+dataUri+'#Intent;scheme=content;action=android.intent.action.VIEW;category=android.intent.category.DEFAULT;type=application/octet-stream;package='+pkg+';launchFlags=0x00000001;end';
+    }
+    if(!path||!String(path).startsWith('/'))return '';
+    const encoded=String(path).replace(/\\/g,'/').replace(/^\/+/, '').split('/').map(part=>encodeURIComponent(part)).join('/');
+    return 'intent:///'+encoded+'#Intent;scheme=file;action=android.intent.action.VIEW;category=android.intent.category.DEFAULT;type=application/octet-stream;package='+pkg+';S.ROM='+encodeURIComponent(path)+';S.path='+encodeURIComponent(path)+';launchFlags=0x00000001;end';
+  }
+  function customIntent(g,pkg){
+    const profile=normalizeProfile(pkg),method=profile.method||'auto';
+    const docUri=exactDocumentUri(g);
+    const path=resolveOtherEmulatorPath(g,docUri);
+    if(method==='view'||method==='auto')return viewIntent(pkg,path,docUri);
+    if(method==='custom'){
+      const action=profile.action==='VIEW'?'VIEW':'MAIN';
+      const sendMode=profile.sendMode||((profile.valueMode==='uri')?'uri':'path');
+      const hasUri=/^content:\/\//i.test(docUri);
+      const hasPath=!!(path&&String(path).startsWith('/'));
+      if(sendMode==='uri'&&!hasUri)return '';
+      if(sendMode==='both'&&(!hasUri||!hasPath))return '';
+      if(sendMode==='path'&&!hasPath)return '';
+      const activity=normalizeActivity(pkg,profile.activity,'');
+      const safeKey=k=>/^[A-Za-z0-9_.-]+$/.test(String(k||'').trim())?String(k).trim():'';
+      const usedExtraKeys=new Set();
+      const appendExtra=(uri,key,value)=>{key=safeKey(key);if(key&&value!=null&&String(value)!==''&&!usedExtraKeys.has(key)){usedExtraKeys.add(key);uri+=';S.'+key+'='+encodeURIComponent(String(value));}return uri;};
+      const addComponent=uri=>activity?uri+';component='+pkg+'/'+activity:uri;
+      if(sendMode==='both'||sendMode==='uri'){
+        // Use the exact SAF URI as Intent data and request Android's read grant.
+        // BOTH additionally sends the verified filesystem path and the same exact URI as extras.
+        const dataUri=docUri.replace(/^content:\/\//i,'').replace(/#/g,'%23');
+        let uri='intent://'+dataUri+'#Intent;scheme=content;action=android.intent.action.'+action+
+          ';category='+(action==='VIEW'?'android.intent.category.DEFAULT':'android.intent.category.LAUNCHER')+
+          ';type=application/octet-stream;package='+pkg;
+        uri=addComponent(uri);
+        if(sendMode==='uri'){
+          uri=appendExtra(uri,profile.extra,docUri);
+        }else{
+          uri=appendExtra(uri,profile.extra,path);
+          uri=appendExtra(uri,profile.pathExtra,path);
+          uri=appendExtra(uri,profile.uriExtra,docUri);
+        }
+        return uri+';launchFlags=0x00000001;end';
+      }
+      // PATH mode: MAIN passes the path as a String Extra; VIEW also sets file data.
+      let uri='intent:#Intent;action=android.intent.action.'+action+';category='+
+        (action==='VIEW'?'android.intent.category.DEFAULT':'android.intent.category.LAUNCHER')+';package='+pkg;
+      uri=addComponent(uri);
+      if(action==='VIEW'){
+        const encoded=String(path).replace(/\\/g,'/').replace(/^\/+/, '').split('/').map(part=>encodeURIComponent(part)).join('/');
+        uri='intent:///'+encoded+'#Intent;scheme=file;action=android.intent.action.VIEW;category=android.intent.category.DEFAULT;type=application/octet-stream;package='+pkg;
+        uri=addComponent(uri);
+      }
+      uri=appendExtra(uri,profile.extra,path);
+      return uri+';launchFlags=0x00000001;end';
+    }
+    return viewIntent(pkg,path,docUri);
+  }
+  function openInCustomApp(g,pkg){
+    if((pkg==='org.ppsspp.ppsspp'||pkg==='org.ppsspp.ppssppgold'||pkg==='com.github.stenzek.duckstation')&&typeof window.__retroPlayLaunchNativeEmulator==='function'){
+      return window.__retroPlayLaunchNativeEmulator(g,pkg==='org.ppsspp.ppssppgold'?'gold':pkg==='com.github.stenzek.duckstation'?'duckstation':'ppsspp');
+    }
+    const profile=normalizeProfile(pkg);
+    const isRetroArch=[ST.p32,ST.pra32,ST.p64,'com.retroarch','com.retroarch.aarch64','com.retroarch.ra32'].includes(pkg)||profile.method==='retroarch';
+    if(isRetroArch){
+      const sy=sysOf(g.p),custom=effectiveCustom(g.p),core=custom?.core||CO[sy]||guess(sy);
+      if(!core){toast(TXT('لم أتعرف على Core لهذه اللعبة. خصّص اللعبة بالضغط المطوّل أولًا.','No Core is mapped for this game. Long-press the game to set its Core first.'));return;}
+      if($('dl').open)$('dl').close();
+      launch(g,pkg,core);
+      return;
+    }
+
+    const target=customIntent(g,pkg);
+    if(!target){
+      const docUri=exactDocumentUri(g);
+      if(!buildRomPath(g)&&!docUri){toast(t('t_needp'));openSet();return;}
+      toast(TXT('طريقة التشغيل الحالية لا تقبل مرجع الملف المتاح. لم يتم إرسال مسار تخميني؛ راجع إعداد طريقة تشغيل هذا المحاكي.','The selected launch method cannot use the available file reference. No guessed path was sent; review this emulator’s launch profile.'));
+      return;
+    }
+    if($('dl').open)$('dl').close();
+    const row=$('customPackageLaunchRow');if(row)row.style.display='none';
+    const pr=$('pspLaunchOptions');if(pr)pr.style.display='none';
+    const note=$('pspLaunchNote');if(note)note.style.display='none';
+    const method=profile.method||'auto';
+    toast(TXT('🚀 جارٍ إرسال اللعبة إلى '+playerName(pkg)+' — '+method,'🚀 Sending game to '+playerName(pkg)+' — '+method),1200,false);
+    if(window.__retroPlayOpenUrl)window.__retroPlayOpenUrl(target);else location.href=target;
+  }
+
+  // Expose the existing custom-app launcher so per-game and per-folder profiles use the same launch logic.
+  window.__rpOpenInCustomApp = openInCustomApp;
+
+  // Add a row of launch buttons to the existing per-game chooser for every configured package.
+  let launchRow=$('customPackageLaunchRow');
+  if(!launchRow){
+    launchRow=document.createElement('div');launchRow.id='customPackageLaunchRow';launchRow.className='row';launchRow.style.display='none';
+    const pspRow=$('pspLaunchOptions');
+    if(pspRow)pspRow.insertAdjacentElement('afterend',launchRow);
+    else $('l32').parentElement.insertAdjacentElement('afterend',launchRow);
+  }
+  function renderLaunchButtons(){
+    launchRow.innerHTML='';
+    for(const pkg of packages){
+      const b=document.createElement('button');b.type='button';b.className='bn';b.textContent='📱 '+playerName(pkg);
+      b.addEventListener('click',()=>{if(cur)openInCustomApp(cur,pkg)});launchRow.appendChild(b);
+    }
+    launchRow.style.display=packages.length&&$('dl').open&&ST.pspPlayer==='ask'?'flex':'none';
+  }
+
+  const oldTap=tap;
+  window.__rpExistingTapBeforeAllEmu=oldTap;
+  tap=function(g){
+    if(typeof ST.pspPlayer==='string'&&ST.pspPlayer.startsWith('custom:')){
+      cur={...g,sy:sysOf(g.p)};openInCustomApp(cur,ST.pspPlayer.slice(7));return;
+    }
+    oldTap(g);
+    renderLaunchButtons();
+  };
+  const oldApplyLang=applyLang;
+  applyLang=function(){if(oldApplyLang)oldApplyLang();syncOptions();updateManagerText();saveLaunchProfilesFromUI();renderLaunchProfiles();renderLaunchButtons();};
+  // The base launcher closes the dialog after choosing RetroArch; hide any custom action row then.
+  $('lx').addEventListener('click',()=>{launchRow.style.display='none'});
+  $('l32').addEventListener('click',()=>{launchRow.style.display='none'});
+  $('lra32').addEventListener('click',()=>{launchRow.style.display='none'});
+  $('l64').addEventListener('click',()=>{launchRow.style.display='none'});
+  syncOptions();updateManagerText();renderLaunchProfiles();
+})();
+</script>
+
+<script>
+/* RetroPlay built-in Android emulator package catalog. IDs are package presets; availability and ACTION_VIEW support vary by app/build. */
+(function retroPlayAndroidEmulatorCatalog(){
+  if (!$('customPackageManager') || !$('customPackagesInput')) return;
+  const entries = [
+    {g:'متعدد الأنظمة / Multi-system',n:'RetroArch 32-bit',p:'com.retroarch'},
+    {g:'متعدد الأنظمة / Multi-system',n:'RetroArch 64-bit / Plus',p:'com.retroarch.aarch64'},
+    {g:'متعدد الأنظمة / Multi-system',n:'RetroArch RA32',p:'com.retroarch.ra32'},
+    {g:'متعدد الأنظمة / Multi-system',n:'Lemuroid',p:'com.swordfish.lemuroid'},
+    {g:'متعدد الأنظمة / Multi-system',n:'ClassicBoy',p:'com.portableandroid.classicboy'},
+    {g:'PSP',n:'PPSSPP Free',p:'org.ppsspp.ppsspp'},
+    {g:'PSP',n:'PPSSPP Gold',p:'org.ppsspp.ppssppgold'},
+    {g:'PlayStation / PS1',n:'DuckStation',p:'com.github.stenzek.duckstation'},
+    {g:'PlayStation / PS1',n:'ePSXe',p:'com.epsxe.ePSXe'},
+    {g:'PlayStation / PS1',n:'FPse',p:'com.emulator.fpse'},
+    {g:'PlayStation 2',n:'AetherSX2 / NetherSX2 family',p:'xyz.aethersx2.android'},
+    {g:'PlayStation 2',n:'Play! PS2',p:'com.virtualapplications.play'},
+    {g:'Nintendo GameCube / Wii',n:'Dolphin Emulator',p:'org.dolphinemu.dolphinemu'},
+    {g:'Nintendo 64',n:'M64Plus FZ',p:'org.mupen64plusae.v3.fzurita'},
+    {g:'Nintendo 64',n:'M64Plus FZ Pro',p:'org.mupen64plusae.v3.fzurita.pro'},
+    {g:'Nintendo DS',n:'DraStic DS',p:'com.dsemu.drastic'},
+    {g:'Nintendo DS',n:'melonDS',p:'me.magnum.melonds'},
+    {g:'Nintendo 3DS',n:'Azahar',p:'org.azahar.emu'},
+    {g:'Nintendo 3DS',n:'Lime3DS',p:'org.lime3ds.android'},
+    {g:'Nintendo 3DS',n:'Citra (legacy)',p:'org.citra.citra_emu'},
+    {g:'Nintendo Switch (تجريبي/قديم)',n:'Eden',p:'dev.eden.eden_emulator'},
+    {g:'Nintendo Switch (تجريبي/قديم)',n:'Citron',p:'org.citron.citron_emu'},
+    {g:'Nintendo Switch (تجريبي/قديم)',n:'Sudachi',p:'org.sudachi.sudachi_emu'},
+    {g:'Nintendo Switch (تجريبي/قديم)',n:'Suyu',p:'dev.suyu.suyu_emu'},
+    {g:'Nintendo Switch (تجريبي/قديم)',n:'Yuzu (legacy)',p:'org.yuzu.yuzu_emu'},
+    {g:'Nintendo Switch (تجريبي/قديم)',n:'Skyline (legacy)',p:'skyline.emu'},
+    {g:'Nintendo Switch (تجريبي/قديم)',n:'Strato (experimental)',p:'org.stratoemu.strato'},
+    {g:'PlayStation Vita',n:'Vita3K',p:'org.vita3k.emulator'},
+    {g:'Dreamcast',n:'Flycast',p:'com.flycast.emulator'},
+    {g:'Dreamcast',n:'Redream',p:'io.recompiled.redream'},
+    {g:'Sega Saturn',n:'Yaba Sanshiro 2',p:'org.devmiyax.yabasanshioro2'},
+    {g:'Arcade / MAME',n:'MAME4droid Current',p:'com.seleuco.mame4d2024'},
+    {g:'Arcade / MAME',n:'MAME4droid 0.139u1',p:'com.seleuco.mame4droid'},
+    {g:'NES / Famicom',n:'NES.emu',p:'com.explusalpha.NesEmu'},
+    {g:'NES / Famicom',n:'Nostalgia.NES',p:'com.nostalgiaemulators.neslite'},
+    {g:'NES / Famicom',n:'John NESS',p:'com.johnemulators.johnness'},
+    {g:'SNES',n:'Snes9x EX+',p:'com.explusalpha.Snes9xPlus'},
+    {g:'SNES',n:'SuperRetro16',p:'com.neutronemulation.super_retro_16'},
+    {g:'Game Boy / GBC',n:'GBC.emu',p:'com.explusalpha.GbcEmu'},
+    {g:'Game Boy / GBC',n:'My OldBoy!',p:'com.fastemulator.gbc'},
+    {g:'Game Boy / GBC',n:'John GBAC',p:'com.johnemulators.johngbac'},
+    {g:'Game Boy Advance',n:'GBA.emu',p:'com.explusalpha.GbaEmu'},
+    {g:'Game Boy Advance',n:'My Boy!',p:'com.fastemulator.gba'},
+    {g:'Game Boy Advance',n:'Pizza Boy GBA',p:'it.dbtecno.pizzaboygba'},
+    {g:'Game Boy Advance',n:'Nostalgia.GBA',p:'com.nostalgiaemulators.gbalite'},
+    {g:'Sega Mega Drive / Genesis',n:'MD.emu',p:'com.explusalpha.MdEmu'},
+    {g:'Atari',n:'2600.emu',p:'com.explusalpha.A2600Emu'},
+    {g:'NEC PC Engine',n:'PCE.emu',p:'com.explusalpha.PceEmu'},
+    {g:'Neo Geo',n:'Neo.emu',p:'com.explusalpha.NeoEmu'},
+    {g:'MSX',n:'MSX.emu',p:'com.explusalpha.MsxEmu'},
+    {g:'Commodore 64',n:'C64.emu',p:'com.explusalpha.C64Emu'},
+    {g:'مغامرات كلاسيكية / Classic adventure',n:'ScummVM',p:'org.scummvm.scummvm'},
+    {g:'DOS / PC games',n:'DOSBox Turbo',p:'com.fishstix.dosbox'},
+    {g:'DOS / PC games',n:'Magic DOSBox',p:'bruenor.magicbox'},
+    {g:'DOS / PC games',n:'Magic DOSBox Free',p:'bruenor.magicbox.free'},
+    {g:'Windows / PC compatibility',n:'Winlator',p:'com.winlator'},
+    {g:'Windows / PC compatibility',n:'Winlator CMod (community build)',p:'com.winlator.cmod'},
+    {g:'Amiga / Home computers',n:'UAE4Droid',p:'org.ab.uae4droid'},
+    {g:'Java ME / mobile games',n:'J2ME Loader',p:'ru.playsoftware.j2meloader'}
+  ];
+  const input=$('customPackagesInput'), manager=$('customPackageManager');
+  const box=document.createElement('div');
+  box.id='androidEmulatorCatalog';
+  box.style.cssText='margin:10px 0;padding:10px;border:1px dashed #ff2bd6;border-radius:8px';
+  box.innerHTML='<label for="androidEmulatorPreset" style="color:var(--y);margin-top:0">🎮 كتالوج محاكيات أندرويد الجاهزة / Built-in Android emulator catalog</label>'+
+    '<select id="androidEmulatorPreset" style="width:100%;background:var(--bg);color:var(--t);border:2px solid var(--m);border-radius:6px;padding:8px;direction:auto"></select>'+
+    '<div class="row" style="margin-top:8px"><button class="bn p" type="button" id="addOneEmulator">➕ إضافة المحدد</button><button class="bn" type="button" id="addAllEmulators">➕ إضافة القائمة كلها</button></div>'+
+    '<p id="androidEmulatorCatalogNote" style="margin-bottom:0">يتضمن الكتالوج محاكيات معروفة وحديثة وقديمة/تجريبية. اختَر محاكيًا لإضافة اسمه وحزمة تطبيقه، أو أضف القائمة كلها. الحزم لا تُثبّت التطبيقات؛ يجب أن تكون مثبتة على جهازك. وقد لا يدعم كل محاكي استقبال ملف اللعبة مباشرة.</p>';
+  const existingHelp=$('customPackagesHelp');
+  const existingLaunchRow=$('customPackageLaunchRow');
+  if(existingLaunchRow)existingLaunchRow.style.cssText+=';max-height:190px;overflow-y:auto;align-content:flex-start;padding:6px;border:1px solid #9a8fc755;border-radius:8px';
+  if(existingHelp)existingHelp.insertAdjacentElement('beforebegin',box);else manager.appendChild(box);
+  const select=$('androidEmulatorPreset');
+  function fillCatalog(){
+    const en=LNG==='en';
+    select.innerHTML='';
+    const groups=new Map();
+    for(const entry of entries){if(!groups.has(entry.g))groups.set(entry.g,[]);groups.get(entry.g).push(entry)}
+    for(const [group,items] of groups){const og=document.createElement('optgroup');og.label=group;for(const entry of items){const op=document.createElement('option');op.value=entry.p;op.textContent=entry.n+' — '+entry.p;og.appendChild(op)}select.appendChild(og)}
+    $('addOneEmulator').textContent=en?'➕ Add selected':'➕ إضافة المحدد';
+    $('addAllEmulators').textContent=en?'➕ Add whole catalog':'➕ إضافة القائمة كلها';
+    $('androidEmulatorCatalogNote').textContent=en
+      ? 'The catalog includes known, current, legacy, and experimental emulators. Select one to add its package ID or add the full list. This does not install apps; each target must already be installed and must support opening game files externally.'
+      : 'يتضمن الكتالوج محاكيات معروفة وحديثة وقديمة/تجريبية. اختَر محاكيًا لإضافة اسمه وحزمة تطبيقه، أو أضف القائمة كلها. الحزم لا تُثبّت التطبيقات؛ يجب أن تكون مثبتة على جهازك. وقد لا يدعم كل محاكي استقبال ملف اللعبة مباشرة.';
+  }
+  function mergeIntoTextarea(list){
+    const current=input.value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+    const merged=[...new Set([...current,...list])];
+    const invalid=merged.filter(p=>!/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(p));
+    if(invalid.length){toast(LNG==='en'?'An invalid package ID exists in the current field. Please correct it first.':'توجد حزمة غير صالحة في الحقل الحالي. راجعها أولًا.');return}
+    if(merged.length>100){toast(LNG==='en'?'The maximum is 100 packages. Remove some packages before adding the full catalog.':'الحد الأقصى 100 حزمة. امسح بعض الحزم قبل إضافة القائمة كلها.');return}
+    input.value=merged.join('\n');
+    toast(LNG==='en'?'✔ Packages added to the field. Press Save to apply them.':'✔ تمت إضافة الحزم إلى الحقل. اضغط حفظ لتثبيتها في القائمة.');
+  }
+  $('addOneEmulator').addEventListener('click',()=>mergeIntoTextarea([select.value]));
+  $('addAllEmulators').addEventListener('click',()=>mergeIntoTextarea(entries.map(x=>x.p)));
+  const oldApply=applyLang;
+  applyLang=function(){if(oldApply)oldApply();fillCatalog()};
+  fillCatalog();
+})();
+</script>
+
+
+<script>
+/* RetroPlay: show saved custom emulator packages inside long-press game/folder customization. */
+(function retroPlayCustomEmulatorsInItemSettings(){
+  'use strict';
+  const cp = $('cp');
+  if (!cp || typeof openCustom !== 'function') return;
+  const prefix = 'rpapp:';
+  const validPackage = value => /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(String(value || '').trim());
+  function configuredPackages(){
+    let list=[];
+    try { list=JSON.parse(localStorage.getItem('rh_custom_players')||'[]'); } catch(e) {}
+    if(!Array.isArray(list)) return [];
+    return [...new Set(list.map(x=>String(x||'').trim()).filter(validPackage))].slice(0,100);
+  }
+  function packageLabel(pkg){
+    const tail=pkg.split('.').pop()||pkg;
+    return '📱 '+tail+' — '+pkg;
+  }
+  function addCustomPackageChoices(){
+    const dialog=$('dc');
+    if(!dialog) return;
+    [...cp.querySelectorAll('option[data-rp-custom-emulator="1"]')].forEach(option=>option.remove());
+    const target=dialog.dataset.target||'';
+    const saved=RC[target]||{};
+    const packages=configuredPackages();
+    for(const pkg of packages){
+      const option=document.createElement('option');
+      option.value=prefix+pkg;
+      option.textContent=packageLabel(pkg);
+      option.dataset.rpCustomEmulator='1';
+      cp.appendChild(option);
+    }
+    // Preserve an existing choice if that package was later removed from the Settings list.
+    if(typeof saved.pkgMode==='string'&&saved.pkgMode.startsWith(prefix)&&![...cp.options].some(o=>o.value===saved.pkgMode)){
+      const pkg=saved.pkgMode.slice(prefix.length);
+      if(validPackage(pkg)){
+        const option=document.createElement('option');
+        option.value=saved.pkgMode;
+        option.textContent='📱 '+pkg+' (غير موجود في قائمة الإعدادات)';
+        option.dataset.rpCustomEmulator='1';
+        cp.appendChild(option);
+      }
+    }
+    if(saved.pkgMode&&[...cp.options].some(o=>o.value===saved.pkgMode)) cp.value=saved.pkgMode;
+    else cp.value=saved.pkgMode||'default';
+    $('cpx').style.display=cp.value==='custom'?'block':'none';
+  }
+  const originalOpenCustom=openCustom;
+  openCustom=function(target,type){
+    originalOpenCustom(target,type);
+    addCustomPackageChoices();
+  };
+  // Keep the existing custom package text field behavior and add no other settings behavior.
+  const oldChange=cp.onchange;
+  cp.onchange=function(event){
+    if(oldChange) oldChange.call(this,event);
+    $('cpx').style.display=cp.value==='custom'?'block':'none';
+  };
+  // A saved game/folder emulator choice is launched through the existing All Emu profile handler.
+  const previousTap=tap;
+  tap=function(game){
+    const custom=game&&typeof effectiveCustom==='function'?effectiveCustom(game.p):null;
+    if(custom&&typeof custom.pkgMode==='string'&&custom.pkgMode.startsWith(prefix)){
+      const pkg=custom.pkgMode.slice(prefix.length);
+      if(validPackage(pkg)&&typeof window.__rpOpenInCustomApp==='function'){
+        cur={...game,sy:sysOf(game.p)};
+        window.__rpOpenInCustomApp(cur,pkg);
+        return;
+      }
+    }
+    previousTap(game);
+  };
+})();
+</script>
+
+<script>
+/* RetroPlay: multiple game libraries. Keeps the original browsing, sorting, artwork, and launch flow. */
+(function retroPlayMultiGameFolders(){
+  if (typeof scan !== 'function' || typeof render !== 'function' || typeof getMainPath !== 'function') return;
+
+  const txt = (ar,en) => (typeof LNG !== 'undefined' && LNG === 'en') ? en : ar;
+  const normalizePath = value => (typeof normalizeMainPath === 'function' ? normalizeMainPath(value) : String(value || '').trim().replaceAll('\\','/').replace(/\/+$/,''));
+  const rootFromItems = items => {
+    const first = String(items && items[0] && items[0].path || '');
+    return first.includes('/') ? first.split('/')[0] : (first || 'Games');
+  };
+  const idFor = (path, name) => 'romlib:' + (normalizePath(path) ? normalizePath(path).toLowerCase() : 'name:' + String(name || 'Games').toLowerCase());
+  const libraryList = () => {
+    if (!Array.isArray(ST.romFolders)) ST.romFolders = [];
+    return ST.romFolders;
+  };
+  const saveAll = () => { sv('rh_lib', L); sv('rh_st', ST); };
+
+  function migrateLegacyLibrary(){
+    const libs = libraryList();
+    if (!Array.isArray(L.g) || !L.g.length) return;
+    const missing = L.g.some(g => !g || !g.libraryId || typeof g.romRelativePath !== 'string');
+    if (missing) {
+      const inferredRoot = L.root || String(L.g[0].p || '').split('/')[0] || 'Games';
+      const realPath = normalizePath(getMainPath());
+      const id = idFor(realPath, inferredRoot);
+      let item = libs.find(x => x && x.id === id);
+      if (!item) {
+        item = { id, name: inferredRoot, path: realPath, source: 'legacy' };
+        libs.push(item);
+      }
+      L.g = L.g.map(g => {
+        if (g && g.libraryId && typeof g.romRelativePath === 'string') return g;
+        const p = String(g && g.p || '');
+        const relative = p === inferredRoot ? '' : (p.startsWith(inferredRoot + '/') ? p.slice(inferredRoot.length + 1) : p);
+        return { ...g, libraryId: id, libraryName: item.name, romRootPath: realPath, romRelativePath: relative };
+      });
+    }
+    // A blank virtual root lets multiple physical libraries appear together at the top level.
+    L.root = '';
+    if (!cwd) cwd = '';
+    saveAll();
+  }
+
+  function uniqueLabel(baseName, id){
+    const libs = libraryList();
+    const existing = libs.find(x => x && x.id === id);
+    if (existing && existing.name) return existing.name;
+    const base = String(baseName || 'Games').trim() || 'Games';
+    const used = new Set(libs.map(x => String(x && x.name || '').toLowerCase()));
+    if (!used.has(base.toLowerCase())) return base;
+    let n = 2;
+    while (used.has((base + ' (' + n + ')').toLowerCase())) n++;
+    return base + ' (' + n + ')';
+  }
+
+  async function snapshotImageBlobs(source){
+    const result = {};
+    for (const [key,url] of Object.entries(source || {})) {
+      try { const response = await fetch(url); if (response.ok) result[key] = await response.blob(); } catch(e) {}
+    }
+    return result;
+  }
+  function remapImageKey(key, oldRoot, newRoot){
+    if (key === oldRoot) return newRoot;
+    if (key.startsWith(oldRoot + '/')) return newRoot + key.slice(oldRoot.length);
+    if (key === 'd:' + oldRoot) return 'd:' + newRoot;
+    if (key.startsWith('d:' + oldRoot + '/')) return 'd:' + newRoot + key.slice(('d:' + oldRoot).length);
+    return key;
+  }
+
+  const originalScan = scan;
+  scan = async function(items, nativePath=''){
+    if (!items || !items.length) return originalScan(items, nativePath);
+
+    migrateLegacyLibrary();
+    const oldGames = Array.isArray(L.g) ? L.g.slice() : [];
+    const oldLibs = libraryList().map(x => ({...x}));
+    const oldImageBlobs = await snapshotImageBlobs(IMG);
+    const rawRoot = rootFromItems(items);
+    // V3 A.list provides a stable native storage path for each selected game library.
+    const nativeMode = !!(ST && ST.nativeFolderMode);
+    const realRoot = normalizePath(nativePath || (nativeMode ? '' : getMainPath()));
+    const libId = idFor(realRoot, rawRoot);
+    const previousLib = oldLibs.find(x => x.id === libId);
+    const label = previousLib && previousLib.name ? previousLib.name : uniqueLabel(rawRoot, libId);
+
+    let oldRootBefore = L.root;
+    let oldLibrary = L;
+    let oldAutoPath = ST.autoPath;
+    let oldAutoSource = ST.autoPathSource;
+    let oldMainPath = getMainPath();
+
+    await originalScan(items, nativePath);
+
+    // scan() leaves the existing library untouched when no ROM files were found.
+    if (L === oldLibrary || L.g === oldGames) {
+      ST.autoPath = oldAutoPath; ST.autoPathSource = oldAutoSource;
+      if (oldMainPath) { L.rp = oldMainPath; try { localStorage.setItem('rh_main_rom_path', oldMainPath); } catch(e) {} }
+      saveAll(); render(); return false;
+    }
+
+    const scannedRoot = L.root || rawRoot;
+    const freshGames = Array.isArray(L.g) ? L.g.slice() : [];
+    const mappedFreshGames = freshGames.map(game => {
+      const oldPath = String(game.p || '');
+      const relative = oldPath === scannedRoot ? '' : (oldPath.startsWith(scannedRoot + '/') ? oldPath.slice(scannedRoot.length + 1) : oldPath);
+      const virtualPath = relative ? label + '/' + relative : label;
+      return {
+        ...game,
+        p: virtualPath,
+        libraryId: libId,
+        libraryName: label,
+        romRootPath: realRoot,
+        romRelativePath: relative
+      };
+    });
+
+    // Update only the selected library. Other libraries remain available and retain their own paths.
+    L.g = oldGames.filter(game => game && game.libraryId !== libId).concat(mappedFreshGames);
+    L.root = '';
+    L.rp = getMainPath() || realRoot || oldMainPath || '';
+    cwd = '';
+    sv('rh_cwd', cwd);
+
+    const libs = libraryList();
+    const libRecord = {
+      id: libId,
+      name: label,
+      path: realRoot,
+      source: nativeMode ? 'A files' : 'folder picker',
+      count: mappedFreshGames.length,
+      updatedAt: Date.now()
+    };
+    const index = libs.findIndex(x => x && x.id === libId);
+    if (index >= 0) libs[index] = libRecord; else libs.push(libRecord);
+
+    // Merge old and freshly generated artwork thumbnails, remapping the new folder's top-level name
+    // when another library already used the same visible folder name.
+    const newImageBlobs = await snapshotImageBlobs(IMG);
+    const remappedNewImages = {};
+    for (const [key,blob] of Object.entries(newImageBlobs)) remappedNewImages[remapImageKey(key, scannedRoot, label)] = blob;
+    const allImageBlobs = { ...oldImageBlobs, ...remappedNewImages };
+    Object.values(IMG).forEach(url => { try { URL.revokeObjectURL(url); } catch(e) {} });
+    IMG = {};
+    try { await idb('readwrite', store => store.clear(), 'img'); } catch(e) {}
+    for (const [key,blob] of Object.entries(allImageBlobs)) {
+      try {
+        await idb('readwrite', store => store.put(blob, key), 'img');
+        IMG[key] = URL.createObjectURL(blob);
+      } catch(e) {}
+    }
+
+    saveAll();
+    render();
+    renderLibraryManager();
+    const count = mappedFreshGames.filter(game => typeof isRomFile !== 'function' || isRomFile(game.p)).length;
+    toast(txt('✅ تمت إضافة/تحديث «' + label + '» دون إزالة المكتبات السابقة (' + count + ' لعبة).', '✅ Added/updated “' + label + '” without removing previous libraries (' + count + ' games).'));
+    return true;
+  };
+
+  function managerHost(){
+    const nativeBox = $('nativeFolderAccessBox');
+    if (!nativeBox) return null;
+    let host = $('rpMultiLibraryManager');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'rpMultiLibraryManager';
+      host.style.cssText = 'margin-top:12px;padding:10px;border:1px solid var(--m);border-radius:8px';
+      nativeBox.insertAdjacentElement('afterend', host);
+    }
+    return host;
+  }
+  window.renderLibraryManager = renderLibraryManager;
+  function renderLibraryManager(){
+    const host = managerHost();
+    if (!host) return;
+    const libs = libraryList();
+    const en = LNG === 'en';
+    const chooseButton = $('nativeFolderChoose');
+    if (chooseButton) chooseButton.textContent = en ? '➕ Add / refresh another game folder' : '➕ إضافة / تحديث مجلد ألعاب آخر';
+    host.innerHTML = '';
+    const title = document.createElement('strong');
+    title.textContent = en ? 'Game libraries / multiple folders' : 'مكتبات الألعاب / مسارات متعددة';
+    host.appendChild(title);
+    const note = document.createElement('p');
+    note.style.cssText = 'margin:6px 0 9px;line-height:1.6;font-size:12px;opacity:.85';
+    note.textContent = en
+      ? 'Add another folder from the button above. Each library keeps its own real launch path. Removing a library only removes it from RetroPlay; it does not delete device files.'
+      : 'أضف مجلدًا آخر من زر الاختيار أعلاه. يحتفظ كل مجلد بمساره الحقيقي للتشغيل. الإزالة تحذف المكتبة من RetroPlay فقط ولا تحذف ملفات الهاتف.';
+    host.appendChild(note);
+    if (!libs.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'font-size:12px;opacity:.7';
+      empty.textContent = en ? 'No game folders added yet.' : 'لم تُضف مجلدات ألعاب بعد.';
+      host.appendChild(empty);
+      return;
+    }
+    const list = document.createElement('div');
+    list.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+    libs.forEach(lib => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;padding:8px;border:1px solid var(--m);border-radius:7px';
+      const details = document.createElement('div');
+      details.style.cssText = 'min-width:0;display:flex;flex-direction:column;gap:3px';
+      const name = document.createElement('b'); name.textContent = lib.name || 'Games';
+      const path = document.createElement('small');
+      path.style.cssText = 'direction:ltr;text-align:start;overflow-wrap:anywhere;opacity:.75';
+      path.textContent = lib.path || (en ? 'Real path not detected — enter it below' : 'لم يُكتشف المسار الحقيقي — أدخله بالأسفل');
+      const count = document.createElement('small');
+      const actualCount = L.g.filter(game => game && game.libraryId === lib.id).length;
+      count.textContent = en ? (actualCount + ' games') : (actualCount + ' لعبة');
+      details.append(name,path,count);
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'bn warn';
+      remove.textContent = en ? 'Remove' : 'إزالة';
+      remove.dataset.removeLibrary = lib.id;
+      row.append(details,remove);
+      const edit = document.createElement('div');
+      edit.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px';
+      const input = document.createElement('input');
+      input.type = 'text'; input.value = lib.path || ''; input.placeholder = '/storage/emulated/0/ROMs';
+      input.dir = 'ltr'; input.dataset.libraryPath = lib.id;
+      input.style.cssText = 'min-width:0;width:100%;box-sizing:border-box';
+      const save = document.createElement('button'); save.type = 'button'; save.className = 'bn';
+      save.textContent = en ? 'Save path' : 'حفظ المسار'; save.dataset.saveLibraryPath = lib.id;
+      edit.append(input,save); row.appendChild(edit);
+      list.appendChild(row);
+    });
+    host.appendChild(list);
+  }
+
+  document.addEventListener('click', function(event){
+    const remove = event.target && event.target.closest ? event.target.closest('[data-remove-library]') : null;
+    if (remove) {
+      const id = remove.dataset.removeLibrary;
+      const lib = libraryList().find(x => x && x.id === id);
+      if (!lib) return;
+      const en = LNG === 'en';
+      if (!confirm(en ? ('Remove “' + (lib.name || 'Games') + '” from RetroPlay? Device files will not be deleted.') : ('إزالة «' + (lib.name || 'الألعاب') + '» من RetroPlay؟ لن تُحذف ملفات الهاتف.'))) return;
+      L.g = L.g.filter(game => !game || game.libraryId !== id);
+      ST.romFolders = libraryList().filter(x => x && x.id !== id);
+      if (!L.g.length) cwd = '';
+      saveAll(); render(); renderLibraryManager();
+      toast(en ? 'Library removed from RetroPlay.' : 'تمت إزالة المكتبة من RetroPlay.');
+      return;
+    }
+    const save = event.target && event.target.closest ? event.target.closest('[data-save-library-path]') : null;
+    if (save) {
+      const id = save.dataset.saveLibraryPath;
+      const input = [...document.querySelectorAll('[data-library-path]')].find(el => el.dataset.libraryPath === id);
+      const path = normalizePath(input && input.value);
+      if (!path.startsWith('/')) {
+        toast(LNG === 'en' ? 'Enter a full Android path starting with /.' : 'أدخل مسار أندرويد كاملًا يبدأ بعلامة /.');
+        return;
+      }
+      const lib = libraryList().find(x => x && x.id === id);
+      if (!lib) return;
+      lib.path = path;
+      L.g = L.g.map(game => game && game.libraryId === id ? { ...game, romRootPath: path } : game);
+      saveAll(); renderLibraryManager();
+      toast(LNG === 'en' ? 'Library path saved.' : 'تم حفظ مسار المكتبة.');
+    }
+  });
+
+  const oldOpenSet = openSet;
+  openSet = async function(){ await oldOpenSet(); renderLibraryManager(); };
+  $('bs').onclick = openSet;
+  const oldApplyLang = applyLang;
+  applyLang = function(){ oldApplyLang(); renderLibraryManager(); };
+
+  // The existing Native Folder Access picker remains the only folder picker. Re-selecting a folder
+  // refreshes that library; selecting a different path adds a new library without replacing others.
+  migrateLegacyLibrary();
+  renderLibraryManager();
+  render();
+})();
+</script>
+</body></html>

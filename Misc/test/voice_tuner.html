@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تونر طبقة الصوت</title>
+<style>
+body{margin:0;background:#15171a;color:#e8eaed;font-family:sans-serif;text-align:center;padding:16px}
+#note{font-size:72px;font-weight:700;margin:12px 0 0;color:#2f9e8f}
+#hz{color:#9aa0a6;min-height:22px}
+#bar{position:relative;height:14px;background:#2a2e35;border-radius:7px;margin:18px auto;max-width:340px;direction:ltr}
+#bar:after{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;width:2px;background:#fff}
+#pin{position:absolute;top:-4px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#e0a100;left:50%}
+button,select{font-size:18px;padding:10px 18px;margin:6px;border-radius:8px;border:1px solid #444;background:#2a2e35;color:#fff}
+.box{background:#20242a;border-radius:12px;padding:14px;max-width:360px;margin:14px auto;line-height:2}
+</style></head><body>
+<select id="sex"><option value="m">صوت رجل</option><option value="f">صوت امرأة</option></select>
+<button id="go">🎙️ ابدأ</button><button id="clr">مسح</button>
+<div id="note">—</div><div id="hz"></div>
+<div id="bar"><div id="pin"></div></div>
+<div class="box">أخفض نغمة: <b id="lo">—</b><br>أعلى نغمة: <b id="hi">—</b><br>المدى: <b id="rg">—</b><br>نوع الصوت (تقريبي): <b id="type">—</b><br>الخامة التقريبية: <b id="tone">—</b></div>
+<div class="box">غنِّ «آه» من صوت مريح، ثم انزل تدريجيًا إلى أخفض نغمة، ثم اصعد إلى أعلى نغمة دون إجهاد. ثبّت كل نغمة لحظة.</div>
+<script>
+const $=id=>document.getElementById(id),N=['دو','دو#','ري','مي♭','مي','فا','فا#','صول','صول#','لا','سي♭','سي'];
+const name=m=>N[((m%12)+12)%12]+' '+(Math.floor(m/12)-1);
+const TYPES={m:[['باص (غليظ)',52],['باريتون (متوسط)',57],['تينور (حاد)',60]],f:[['ألتو (غليظ)',65],['ميزو سوبرانو (متوسط)',69],['سوبرانو (حاد)',72]]};
+let ac,lo=null,hi=null,held=[],noise=0,sumLo=0,sumHi=0,sumN=0,count=0;
+function pitch(d,R){let e=0;for(const v of d)e+=v*v;if(Math.sqrt(e/d.length)<.01)return 0;
+  const min=R/1100|0,max=R/65|0,W=d.length-max,c=[1];let sum=0,best=0;
+  for(let t=1;t<max;t++){let x=0;for(let i=0;i<W;i++)x+=(d[i]-d[i+t])**2;sum+=x;c[t]=x*t/(sum||1);
+    if(best){if(c[t]<c[best])best=t;else break}else if(t>=min&&c[t]<.15)best=t}
+  if(!best)return 0;noise=c[best];const a=c[best-1],b=c[best],z=c[best+1]??b,s=a-2*b+z;return R/(best+(s?(a-z)/(2*s):0))}
+function timbre(){if(count<30){$('tone').textContent='استمر في الغناء… '+Math.round(count/30*100)+'%';return}
+  const db=10*Math.log10(sumHi/sumLo),n=sumN/count;
+  $('tone').textContent=(db<-22?'دافئة':db<-13?'متوازنة':'لامعة')+'، '+(n<.04?'صافية':n<.09?'فيها هواء خفيف':'هوائية أو خشنة')}
+function show(){$('lo').textContent=lo===null?'—':name(lo);$('hi').textContent=hi===null?'—':name(hi);
+  if(lo===null)return $('rg').textContent=$('type').textContent='—';
+  const r=hi-lo;$('rg').textContent=(r/12).toFixed(1)+' أوكتاف';
+  const mid=(lo+hi)/2,t=TYPES[$('sex').value].reduce((a,b)=>Math.abs(b[1]-mid)<Math.abs(a[1]-mid)?b:a);
+  $('type').textContent=r<12?'أكمل الأخفض والأعلى':t[0]}
+$('go').onclick=async()=>{if(ac)return;
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    ac=new AudioContext();await ac.resume();const an=ac.createAnalyser();an.fftSize=4096;ac.createMediaStreamSource(st).connect(an);
+    const d=new Float32Array(an.fftSize),spec=new Float32Array(an.frequencyBinCount);$('go').textContent='🎙️ يستمع…';
+    setInterval(()=>{an.getFloatTimeDomainData(d);const f=pitch(d,ac.sampleRate);
+      if(!f){held=[];$('hz').textContent='';return}
+      const m=69+12*Math.log2(f/440),n=Math.round(m),cents=Math.round((m-n)*100);
+      $('note').textContent=name(n);$('hz').textContent=f.toFixed(1)+' Hz  '+(cents>0?'+':'')+cents+' سنت';$('pin').style.left=(50+cents)+'%';
+      if(held.length&&held[0]!==n)held=[];held.push(n);
+      if(held.length>=5){
+        an.getFloatFrequencyData(spec);const step=ac.sampleRate/an.fftSize;
+        for(let i=Math.ceil(80/step);i<5000/step;i++){const e=10**(spec[i]/10);if(i*step<1000)sumLo+=e;else sumHi+=e}
+        sumN+=noise;count++;timbre();lo=lo===null?n:Math.min(lo,n);hi=hi===null?n:Math.max(hi,n);show()}},90)
+  }catch(e){ac=null;$('hz').textContent='تعذر فتح الميكروفون، تأكد من الإذن'}};
+$('clr').onclick=()=>{lo=hi=null;held=[];sumLo=sumHi=sumN=count=0;$('tone').textContent='—';show()};$('sex').onchange=show;
+</script></body></html>

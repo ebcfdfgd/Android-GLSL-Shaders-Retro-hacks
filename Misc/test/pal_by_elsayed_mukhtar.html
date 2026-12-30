@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>محرر PAL — By Elsayed Mukhtar</title>
+<style>
+:root{color-scheme:dark;--bg:#0a101c;--panel:#121c2c;--panel2:#0e1725;--line:#2a3a50;--text:#edf4ff;--muted:#9fb0c7;--cyan:#46e5f2;--pink:#ff73c8;--gold:#ffd66f;--green:#72e0a0;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html{min-height:100%;scroll-padding-top:8px}body{margin:0;min-height:100dvh;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:var(--safe-top) 0 var(--safe-bottom)}
+main{width:min(720px,100%);margin:auto;padding:clamp(7px,2vw,14px)}
+.header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:3px 1px 10px}.brand{min-width:0;flex:1}.brand h1{margin:0;color:var(--cyan);font-size:clamp(18px,4.6vw,24px);line-height:1.35}.byline{display:block;margin-top:2px;color:var(--pink);font-size:12px;font-weight:800;direction:ltr;text-align:start;letter-spacing:.2px}.subtitle{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:1.5}.header-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.btn{border:1px solid var(--cyan);border-radius:8px;padding:8px 10px;background:#102b38;color:var(--text);font-weight:800;cursor:pointer;font-size:13px;line-height:1.2;min-height:36px}.btn:active{transform:translateY(1px)}.btn.pink{border-color:var(--pink);background:#35182f}.btn.gold{border-color:var(--gold);background:#352d17}.btn.ghost{border-color:var(--line);background:#101827;color:var(--text)}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;position:sticky;top:var(--safe-top);z-index:10;background:var(--bg);padding:5px 0 8px}.tab{min-width:0;border:1px solid var(--line);border-radius:9px;padding:9px 3px;background:var(--panel);color:var(--muted);font-weight:800;font-size:clamp(10px,2.2vw,13px);cursor:pointer;min-height:39px;overflow-wrap:anywhere}.tab[aria-selected="true"]{border-color:var(--cyan);color:var(--cyan);background:#102b38;box-shadow:inset 0 -2px var(--cyan)}
+.panel{display:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(8px,2vw,12px);margin:0 0 8px}.panel.active{display:block}.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.heading h2{font-size:16px;color:var(--gold);margin:0}.subtle{font-size:11px;color:var(--muted)}.color-list{display:flex;flex-direction:column;gap:5px}.color-row{display:grid;grid-template-columns:minmax(66px,1fr) 38px minmax(0,1.4fr) 48px;align-items:center;gap:7px;padding:6px 7px;border:1px solid #26354a;border-radius:9px;background:var(--panel2)}.color-name{font-size:13px;font-weight:800;line-height:1.2}.swatch{height:7px;border-radius:5px;border:1px solid #ffffff55;margin-top:4px}.picker{width:36px;height:36px;padding:2px;border:1px solid #435875;border-radius:8px;background:#080e18;cursor:pointer}.valuebox{min-width:0;display:grid;gap:4px}.dec{width:100%;min-width:0;text-align:center;direction:ltr;font:700 13px/1.2 ui-monospace,Consolas,monospace;padding:5px 3px!important}.rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;direction:ltr}.chan{min-width:0;display:grid;grid-template-rows:auto 25px;gap:1px;text-align:center;color:var(--muted);font-size:9px;line-height:11px}.chan input{width:100%;min-width:0;height:25px;padding:2px 1px!important;text-align:center;direction:ltr;font:12px ui-monospace,Consolas,monospace}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions .btn{flex:1;min-width:fit-content}.note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}.field{display:grid;gap:4px;margin:8px 0}.field label{font-size:12px;color:var(--muted)}input[type=text],input[type=number],textarea{background:#080e18;border:1px solid #435875;border-radius:8px;color:var(--text);padding:8px;font:14px system-ui;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"locl" 0,"lnum" 1,"tnum" 1}input[type=text]{width:100%;direction:ltr;text-align:left}input[inputmode="numeric"],.dec,.chan input{direction:ltr!important;text-align:center!important;lang:en;font-variant-numeric:lining-nums tabular-nums!important;font-feature-settings:"locl" 0,"lnum" 1,"tnum" 1!important;unicode-bidi:isolate}textarea{width:100%;min-height:170px;resize:vertical;direction:ltr;text-align:left;font:12px/1.5 ui-monospace,Consolas,monospace}.fileinfo{border:1px solid #32445d;background:#0c1522;border-radius:9px;padding:9px;margin:8px 0}.status{font-weight:800;color:var(--green);font-size:13px;overflow-wrap:anywhere}.status small{display:block;color:var(--muted);font-weight:400;margin-top:3px}.pill{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:2px 7px;font-size:10px;color:var(--muted)}
+html[dir="ltr"] .color-row{direction:ltr}html[dir="ltr"] .color-name{text-align:left}html[dir="ltr"] .heading{direction:ltr}html[dir="ltr"] .field label{text-align:left}html[dir="ltr"] .note{text-align:left}
+.rom-card{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:10px;margin:9px 0}
+.rom-card strong{display:block;color:var(--gold);font-size:13px;margin-bottom:4px}
+.rom-card p{margin:4px 0;color:var(--muted);font-size:12px;line-height:1.5}
+@media(max-width:430px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.tab{font-size:clamp(9px,2.35vw,11px);padding:7px 1px}}
+
+@media(max-width:430px){main{padding:7px}.header{gap:7px;padding-bottom:7px}.brand h1{font-size:19px}.subtitle{font-size:11px}.byline{font-size:11px}.header-tools{gap:4px}.header-tools .btn{padding:7px 8px;font-size:12px;min-height:34px}.tabs{gap:4px;padding-top:4px}.tab{font-size:11px;padding:8px 1px;min-height:36px}.panel{padding:8px}.color-row{grid-template-columns:minmax(54px,.85fr) 33px minmax(0,1.4fr) 42px;gap:5px;padding:5px}.color-name{font-size:12px}.picker{width:32px;height:32px}.dec{font-size:12px!important}.btn{padding:8px 7px;font-size:12px}}
+@media(max-width:340px){.header-tools{width:100%;justify-content:flex-end}.color-row{grid-template-columns:minmax(46px,.75fr) 29px minmax(0,1.5fr) 39px;gap:4px;padding:4px}.picker{width:28px;height:28px}.color-name{font-size:11px}.dec{font-size:11px!important}.chan input{font-size:11px}}
+@media(orientation:landscape) and (max-height:520px){main{width:min(900px,100%);padding:6px 10px}.header{padding-bottom:4px;gap:8px}.brand h1{font-size:18px}.byline{display:inline-block;margin-inline-start:7px}.subtitle{font-size:10px;margin-top:2px}.header-tools .btn{min-height:30px;padding:6px 8px}.tabs{padding:3px 0 5px}.tab{min-height:32px;padding:6px 3px}.panel{padding:7px}.color-list{gap:3px}.color-row{padding:4px 6px;gap:6px}.swatch{height:5px}.picker{height:30px}.chan{grid-template-rows:auto 22px}.chan input{height:22px}.panel.active#tab-bg,.panel.active#tab-sp1,.panel.active#tab-sp2{max-height:calc(100dvh - 125px);overflow:auto}}
+
+.picker-btn{width:36px;height:36px;padding:3px;border:1px solid #435875;border-radius:8px;background:#080e18;cursor:pointer;display:grid;place-items:center}
+.picker-btn:active{transform:translateY(1px)}
+.picker-btn span{display:block;width:100%;height:100%;border-radius:5px;border:1px solid #ffffff44}
+@media(max-width:430px){.picker-btn{width:32px;height:32px}}
+@media(max-width:340px){.picker-btn{width:28px;height:28px}}
+@media(orientation:landscape) and (max-height:520px){.picker-btn{height:30px}}
+.cp-backdrop{position:fixed;inset:0;z-index:999;background:rgba(4,8,16,.78);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:12px}
+.cp-backdrop.open{display:flex}
+.cp-dialog{width:min(360px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--cyan);border-radius:14px;padding:12px;box-shadow:0 18px 48px rgba(0,0,0,.6);display:grid;gap:9px;-webkit-user-select:none;user-select:none}
+.cp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cp-head h3{margin:0;color:var(--gold);font-size:15px}
+.cp-close{border:1px solid var(--line);background:#101827;color:var(--text);border-radius:8px;min-width:32px;height:32px;cursor:pointer;font-size:15px;font-weight:800}
+.cp-preview{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:9px;overflow:hidden;height:36px}
+.cp-preview div{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;text-shadow:0 1px 2px #000}
+.cp-sv-wrap{position:relative;width:100%;aspect-ratio:16/10;border-radius:10px;overflow:hidden;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+.cp-sv-wrap canvas{display:block;width:100%;height:100%}
+.cp-cursor{position:absolute;width:18px;height:18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #000,0 2px 6px rgba(0,0,0,.6);transform:translate(-50%,-50%);pointer-events:none}
+.cp-hue-wrap{display:grid;gap:3px}
+.cp-hue{width:100%;height:18px;-webkit-appearance:none;appearance:none;border-radius:999px;border:1px solid var(--line);background:linear-gradient(to right,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%);outline:none;cursor:pointer}
+.cp-hue::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #000;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.cp-sliders{display:grid;gap:6px;direction:ltr}
+.cp-srow{display:grid;grid-template-columns:18px 1fr 52px;align-items:center;gap:7px;font:700 12px ui-monospace,Consolas,monospace;color:var(--muted)}
+.cp-srow input[type=range]{width:100%;height:8px;-webkit-appearance:none;appearance:none;border-radius:999px;outline:none;cursor:pointer}
+.cp-srow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #0a101c}
+.cp-srow input[type=text]{height:28px;padding:2px 4px!important;text-align:center;direction:ltr;font:700 12px ui-monospace,Consolas,monospace}
+.cp-meta{display:grid;grid-template-columns:1fr 1fr;gap:7px;direction:ltr}
+.cp-meta label{display:grid;gap:2px;color:var(--muted);font-size:10px;text-align:center}
+.cp-meta input{height:30px;padding:3px 6px!important;text-align:center!important;direction:ltr;font:700 12px ui-monospace,Consolas,monospace}
+.cp-presets{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.cp-preset{height:22px;border-radius:5px;border:1px solid #ffffff3a;cursor:pointer;padding:0}
+.cp-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+
+
+.presets-details{padding:0;overflow:hidden}
+.presets-summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;user-select:none;-webkit-user-select:none}
+.presets-summary::-webkit-details-marker{display:none}
+.presets-summary-title{color:var(--gold);font-size:13px;font-weight:800}
+.presets-summary-meta{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.presets-chevron{color:var(--cyan);font-size:14px;line-height:1;transition:transform .2s ease;display:inline-block}
+.presets-details[open] .presets-chevron{transform:rotate(180deg)}
+.presets-details[open] .presets-summary{border-bottom:1px solid var(--line)}
+.presets-body{padding:8px 10px 10px}
+.preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+@media(max-width:430px){.preset-grid{grid-template-columns:1fr}}
+.preset-item{border:1px solid var(--line);border-radius:9px;background:#0c1522;padding:7px 8px;display:grid;gap:5px}
+.preset-item.custom{border-color:#4b3d69}
+.preset-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.preset-name{font-size:12px;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preset-tag{font-size:9px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 6px;flex-shrink:0}
+.preset-item.custom .preset-tag{color:var(--pink);border-color:rgba(255,115,200,.45)}
+.preset-swatches{display:grid;grid-template-columns:repeat(4,1fr);height:14px;border-radius:5px;overflow:hidden;border:1px solid #ffffff30}
+.preset-swatches span{display:block;height:100%}
+.preset-actions{display:flex;gap:4px;flex-wrap:wrap}
+.preset-actions .btn{padding:5px 7px;font-size:11px;min-height:28px;flex:1}
+.preset-form{display:grid;grid-template-columns:1fr auto auto;gap:5px;margin:8px 0 4px}
+@media(max-width:430px){.preset-form{grid-template-columns:1fr}}
+.preset-form input[type=text]{min-width:0;direction:auto;text-align:start;padding:7px 8px;font-size:13px}
+.preset-edit-note{font-size:11px;color:var(--cyan);margin:2px 0 4px;display:none}
+.preset-edit-note.show{display:block}
+</style>
+</head>
+<body>
+<main>
+<header class="header">
+  <div class="brand"><h1 id="appTitle">🎨 محرر PAL</h1><span class="byline">By Elsayed Mukhtar</span><p class="subtitle" id="subtitle">Gambatte / RetroArch Android — محرر PAL.</p></div>
+  <div class="header-tools"><button class="btn ghost" id="langToggle" type="button">English</button></div>
+</header>
+<nav class="tabs" role="tablist" aria-label="أقسام الباليت" id="tabsNav">
+<button class="tab" role="tab" aria-selected="true" aria-controls="tab-bg" data-tab="tab-bg" data-i18n="tabBg">الخلفية</button>
+<button class="tab" role="tab" aria-selected="false" aria-controls="tab-sp1" data-tab="tab-sp1" data-i18n="tabSp1">Sprite 1</button>
+<button class="tab" role="tab" aria-selected="false" aria-controls="tab-sp2" data-tab="tab-sp2" data-i18n="tabSp2">Sprite 2</button>
+<button class="tab" role="tab" aria-selected="false" aria-controls="tab-file" data-tab="tab-file" data-i18n="tabFile">استيراد / تصدير</button>
+</nav>
+<section id="tab-bg" class="panel active" role="tabpanel">
+<div class="heading"><h2 data-i18n="bgHeading">ألوان الخلفية</h2><span class="pill" data-i18n="fourColors">4 ألوان</span></div>
+<div class="actions" style="margin-bottom:7px"><button class="btn ghost" id="reverseBg" data-i18n="reverseOrder">↕ عكس الترتيب 0↔3</button><button class="btn ghost" id="monoBg" data-i18n="monochrome">مونوكروم</button></div>
+<div class="color-list" id="backgroundColors"></div>
+</section>
+<section id="tab-sp1" class="panel" role="tabpanel">
+<div class="heading"><h2 data-i18n="sp1Heading">ألوان السبرايت الأول</h2><span class="pill" data-i18n="fourColors">4 ألوان</span></div>
+<div class="actions" style="margin-bottom:7px"><button class="btn ghost" id="reverseSp1" data-i18n="reverseOrder">↕ عكس الترتيب 0↔3</button><button class="btn ghost" id="monoSp1" data-i18n="monochrome">مونوكروم</button></div>
+<div class="color-list" id="sprite1Colors"></div>
+</section>
+<section id="tab-sp2" class="panel" role="tabpanel">
+<div class="heading"><h2 data-i18n="sp2Heading">ألوان السبرايت الثاني</h2><span class="pill" data-i18n="fourColors">4 ألوان</span></div>
+<div class="actions" style="margin-bottom:7px"><button class="btn ghost" id="reverseSp2" data-i18n="reverseOrder">↕ عكس الترتيب 0↔3</button><button class="btn ghost" id="monoSp2" data-i18n="monochrome">مونوكروم</button></div>
+<div class="color-list" id="sprite2Colors"></div>
+</section>
+<section id="tab-file" class="panel" role="tabpanel">
+<div class="heading"><h2 data-i18n="currentPalette">ملف PAL الحالي</h2><span class="pill">Gambatte</span></div>
+<div class="fileinfo"><div class="status" id="fileStatus"></div></div>
+<div class="actions"><button class="btn" id="importButton" data-i18n="importPal">📂 استيراد PAL</button><button class="btn gold" id="download" data-i18n="saveDownload">⬇ حفظ / تنزيل</button><button class="btn ghost" id="copy" data-i18n="copyPal">نسخ محتوى PAL</button><input id="importFile" type="file" accept=".pal,.txt,text/plain" hidden></div>
+<div class="field"><label for="fileName" data-i18n="fileNameLabel">اسم الملف عند الحفظ</label><input id="fileName" type="text" value="default.pal" spellcheck="false"></div>
+<div class="rom-card" id="gambatteTargetBox">
+  <strong data-i18n="targetHeading">اسم باليت خاص بلعبة</strong>
+  <p data-i18n="targetNote">اختَر ملف ROM لقراءة اسمه فقط وتكوين اسم PAL مطابق. الأداة لا تشغّل اللعبة ولا ترفع ملف ROM.</p>
+  <div class="actions"><button type="button" class="btn" id="chooseRomName" data-i18n="chooseRomName">📂 اختيار ROM لتسمية الباليت</button><button type="button" class="btn ghost" id="setDefaultName" data-i18n="setDefaultName">استخدام default.pal</button><input type="file" id="romNameInput" accept=".gb,.gbc,.dmg,application/octet-stream" hidden></div>
+  <div class="fileinfo"><div class="status" id="romNameStatus" data-i18n="noRomName">لم يتم اختيار ROM؛ اسم الملف الحالي يُستخدم كما هو.</div></div>
+</div>
+
+<details class="rom-card presets-details" id="presetsBox">
+  <summary class="presets-summary">
+    <span class="presets-summary-title" data-i18n="presetsHeading">بريستات Game Boy الجاهزة</span>
+    <span class="presets-summary-meta">
+      <span class="pill" id="presetsCountPill">10</span>
+      <span class="presets-chevron" aria-hidden="true">▾</span>
+    </span>
+  </summary>
+  <div class="presets-body">
+    <p data-i18n="presetsNote">اضغط «تطبيق» لتحميل أحد أشهر باليتات الجيم بوي الأصلي، أو احفظ الباليت الحالي كبريست جديد، أو حرّر أي بريست محفوظ.</p>
+    <div class="preset-form">
+      <input type="text" id="presetNameInput" maxlength="40" placeholder="اسم البريست الجديد (مثال: My Green)">
+      <button type="button" class="btn gold" id="savePresetBtn">💾 حفظ كبريست جديد</button>
+      <button type="button" class="btn ghost" id="cancelPresetEditBtn" style="display:none">إلغاء التعديل</button>
+    </div>
+    <div class="preset-edit-note" id="presetEditNote"></div>
+    <div class="subtle" id="customPresetsLabel" style="margin-top:8px"></div>
+    <div class="preset-grid" id="customPresetsGrid"></div>
+    <div class="subtle" id="builtinPresetsLabel" style="margin-top:8px"></div>
+    <div class="preset-grid" id="builtinPresetsGrid"></div>
+  </div>
+</details>
+<div class="rom-card" id="gambatteInstallHelp">
+  <strong data-i18n="installHeading">استخدام الملف في RetroArch Android</strong>
+  <p data-i18n="installSteps">1) احفظ الملف. 2) ضعه داخل مجلد palettes الموجود داخل System Directory الخاص بـ RetroArch. 3) من Quick Menu ← Core Options غيّر GB Colorization إلى Custom. 4) أعد تحميل اللعبة.</p>
+  <p class="note" data-i18n="nativeCoreNote">هذه الأداة لا تحمّل نواة Android الأصلية داخل HTML؛ هي تصنع ملف PAL متوافقًا مع Gambatte، والاختبار الفعلي يتم داخل RetroArch.</p>
+</div>
+<div class="field"><label for="preview" data-i18n="palContentLabel">محتوى PAL الحالي (يتحدث تلقائيًا)</label><textarea id="preview" spellcheck="false"></textarea></div>
+<p class="note" data-i18n="fileNote">اضغط «نسخ محتوى PAL» لنسخ النص، أو «حفظ / تنزيل» لتنزيل ملف بامتداد .pal. بعد الاستيراد يظهر اسم الملف المستورد هنا، وتقدر تعدّله ثم تحفظه بالاسم نفسه أو باسم جديد.</p>
+</section>
+<p class="note" id="bottomNote">القيمة العشرية هي القيمة المكتوبة في ملف PAL. عدّل قنوات R وG وB مباشرة. زر «عكس» يقلب اللون نفسه، أما «عكس الترتيب» فيبدّل أماكن الألوان: 0↔3 و1↔2.</p>
+</main>
+
+<div class="cp-backdrop" id="colorModal" role="dialog" aria-modal="true" aria-labelledby="cpTitle">
+  <div class="cp-dialog" id="colorDialog">
+    <div class="cp-head"><h3 id="cpTitle">محرر اللون</h3><button type="button" class="cp-close" id="cpClose" aria-label="Close">✕</button></div>
+    <div class="cp-preview"><div id="cpOld">السابق</div><div id="cpNew">الجديد</div></div>
+    <div class="cp-sv-wrap" id="cpSvWrap"><canvas id="cpSv" width="320" height="200"></canvas><div class="cp-cursor" id="cpCursor"></div></div>
+    <div class="cp-hue-wrap"><input type="range" id="cpHue" class="cp-hue" min="0" max="360" step="1" value="0" aria-label="Hue"></div>
+    <div class="cp-sliders">
+      <div class="cp-srow"><span>R</span><input type="range" id="cpR" min="0" max="255" step="1"><input type="text" id="cpRN" aria-label="R"></div>
+      <div class="cp-srow"><span>G</span><input type="range" id="cpG" min="0" max="255" step="1"><input type="text" id="cpGN" aria-label="G"></div>
+      <div class="cp-srow"><span>B</span><input type="range" id="cpB" min="0" max="255" step="1"><input type="text" id="cpBN" aria-label="B"></div>
+    </div>
+    <div class="cp-meta">
+      <label>HEX<input type="text" id="cpHex" spellcheck="false" maxlength="7" aria-label="HEX"></label>
+      <label><span id="cpDecLabel">DEC</span><input type="text" id="cpDec" aria-label="DEC"></label>
+    </div>
+    <div class="cp-presets" id="cpPresets"></div>
+    <div class="cp-actions">
+      <button type="button" class="btn ghost" id="cpCancel">إلغاء</button>
+      <button type="button" class="btn" id="cpApply">تطبيق</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+const defaults={Background0:16777215,Background1:11184810,Background2:5592405,Background3:0,'Sprite%2010':16777215,'Sprite%2011':11184810,'Sprite%2012':5592405,'Sprite%2013':0,'Sprite%2020':16777215,'Sprite%2021':11184810,'Sprite%2022':5592405,'Sprite%2023':0};
+let values={...defaults},importedName='',statusMode='default',customStatus='';
+const $=id=>document.getElementById(id),clamp=n=>Math.max(0,Math.min(0xFFFFFF,Number.isFinite(n)?Math.round(n):0));
+// Force Western/ASCII digits in numeric controls on mobile regardless of the phone locale.
+const asciiDigits=value=>String(value).replace(/[٠-٩۰-۹]/g,ch=>{const code=ch.charCodeAt(0);return String(code>=0x06F0&&code<=0x06F9?code-0x06F0:code-0x0660)});
+function forceEnglishDigits(input){
+ input.type='text';input.inputMode='numeric';input.lang='en';input.dir='ltr';input.setAttribute('pattern','[0-9]*');input.autocomplete='off';input.spellcheck=false;
+ input.style.fontVariantNumeric='lining-nums tabular-nums';input.style.fontFeatureSettings='"locl" 0, "lnum" 1, "tnum" 1';
+ const normalize=()=>{const raw=input.value,clean=asciiDigits(raw).replace(/[^0-9]/g,'');if(raw!==clean){const pos=input.selectionStart;input.value=clean;try{const p=Math.min(pos==null?clean.length:pos,clean.length);input.setSelectionRange(p,p)}catch(e){}}};
+ input.addEventListener('input',normalize);input.addEventListener('change',normalize);input.addEventListener('blur',normalize);
+}
+const translations={
+ ar:{title:'🎨 محرر PAL',subtitle:'Gambatte / RetroArch Android — محرر PAL.',tabBg:'الخلفية',tabSp1:'Sprite 1',tabSp2:'Sprite 2',tabFile:'استيراد / تصدير',targetHeading:'اسم باليت خاص بلعبة',targetNote:'اختَر ملف ROM لقراءة اسمه فقط وتكوين اسم PAL مطابق. الأداة لا تشغّل اللعبة ولا ترفع ملف ROM.',chooseRomName:'📂 اختيار ROM لتسمية الباليت',setDefaultName:'استخدام default.pal',noRomName:'لم يتم اختيار ROM؛ اسم الملف الحالي يُستخدم كما هو.',installHeading:'استخدام الملف في RetroArch Android',installSteps:'1) احفظ الملف. 2) ضعه داخل مجلد palettes الموجود داخل System Directory الخاص بـ RetroArch. 3) من Quick Menu ← Core Options غيّر GB Colorization إلى Custom. 4) أعد تحميل اللعبة.',nativeCoreNote:'هذه الأداة لا تحمّل نواة Android الأصلية داخل HTML؛ هي تصنع ملف PAL متوافقًا مع Gambatte، والاختبار الفعلي يتم داخل RetroArch.',bgHeading:'ألوان الخلفية',sp1Heading:'ألوان السبرايت الأول',sp2Heading:'ألوان السبرايت الثاني',fourColors:'4 ألوان',reverseOrder:'↕ عكس الترتيب 0↔3',monochrome:'مونوكروم',currentPalette:'ملف PAL الحالي',importPal:'📂 استيراد PAL',saveDownload:'⬇ حفظ / تنزيل',copyPal:'نسخ محتوى PAL',fileNameLabel:'اسم الملف عند الحفظ',palContentLabel:'محتوى PAL الحالي (يتحدث تلقائيًا)',fileNote:'اضغط «نسخ محتوى PAL» أو «حفظ / تنزيل». يمكن حفظ default.pal لكل الألعاب، أو اختيار ROM لتكوين اسم PAL مطابق للعبة.',bottomNote:'القيمة العشرية هي القيمة المكتوبة في ملف PAL. عدّل قنوات R وG وB مباشرة. زر «عكس» يقلب اللون نفسه، أما «عكس الترتيب» فيبدّل أماكن الألوان: 0↔3 و1↔2.',languageButton:'English',color:'اللون {n}',backgroundColor:'الخلفية — اللون {n}',decimalTitle:'قيمة PAL العشرية',invert:'عكس',invertTitle:'عكس اللون الحالي',defaultStatus:'باليت مونوكروم افتراضي',defaultDetail:'لم يتم استيراد ملف بعد — يمكنك التعديل ثم الحفظ.',readyStatus:'باليت مونوكروم افتراضي',readyDetail:'التعديلات الحالية جاهزة للحفظ أو النسخ.',editedStatus:'تم تعديل {name}',editedDetail:'التعديلات غير محفوظة بعد.',unsavedStatus:'تعديلات غير محفوظة',unsavedDetail:'التعديلات الحالية جاهزة للحفظ أو النسخ.',reverseStatus:'تم عكس ترتيب الألوان',importedStatus:'الملف الحالي: {name}',importedDetail:'تم استيراد الملف ويمكنك تعديله ثم حفظه.',importedAlert:'تم استيراد {count} قيمة لون من {name}',notPalette:'لم أجد مفاتيح Gambatte المعروفة في الملف.',readError:'تعذر قراءة ملف PAL.',copied:'تم نسخ محتوى PAL.',copySelected:'النص محدد الآن. انسخه باستخدام Ctrl+C.',copyFallback:'تعذر النسخ التلقائي؛ انسخ النص المحدد يدويًا.',monoStatus:'مونوكروم — تعديلات غير محفوظة',cpTitle:'محرر اللون',cpOld:'السابق',cpNew:'الجديد',cpCancel:'إلغاء',cpApply:'تطبيق',cpDec:'القيمة العشرية',presetsHeading:'بريستات Game Boy الجاهزة',presetsNote:'اضغط «تطبيق» لتحميل أحد أشهر باليتات الجيم بوي الأصلي، أو احفظ الباليت الحالي كبريست جديد، أو حرّر أي بريست محفوظ.',presetNamePlaceholder:'اسم البريست الجديد (مثال: My Green)',presetSaveNew:'💾 حفظ كبريست جديد',presetUpdate:'✓ تحديث البريست',presetCancelEdit:'إلغاء التعديل',presetApply:'تطبيق',presetEditAsNew:'تحرير',presetDelete:'حذف',presetBuiltIn:'جاهز',presetCustom:'مخصص',presetApplied:'تم تطبيق البريست: {name}',presetSaved:'تم حفظ البريست: {name}',presetUpdated:'تم تحديث البريست: {name}',presetDeleted:'تم حذف البريست: {name}',presetNeedName:'اكتب اسمًا للبريست أولًا.',presetEditing:'وضع التحرير: «{name}» — عدّل الألوان أو الاسم ثم اضغط تحديث البريست أو احفظ كبريست جديد.',presetEditingBuiltIn:'تحرير نسخة من «{name}» — اكتب اسمًا جديدًا ثم اضغط حفظ كبريست جديد.',presetConfirmDelete:'هل تريد حذف البريست «{name}»؟',presetsSubBuiltin:'أشهر 10 باليتات',presetsSubCustom:'بريستاتك المحفوظة ({count})',noCustomPresets:'لا توجد بريستات مخصصة بعد — احفظ الباليت الحالي أعلاه.'},
+ en:{title:'🎨 PAL Editor',subtitle:'Gambatte / RetroArch Android — PAL editor.',tabBg:'Background',tabSp1:'Sprite 1',tabSp2:'Sprite 2',tabFile:'Import / Export',targetHeading:'Game-specific palette name',targetNote:'Select a ROM only to read its filename and create a matching PAL filename. The tool does not run or upload the ROM.',chooseRomName:'📂 Choose ROM to name the palette',setDefaultName:'Use default.pal',noRomName:'No ROM selected; the current filename will be used as is.',installHeading:'Using the file in RetroArch Android',installSteps:'1) Save the file. 2) Put it inside the palettes folder within RetroArch’s System Directory. 3) Quick Menu → Core Options: set GB Colorization to Custom. 4) Reload the game.',nativeCoreNote:'This HTML tool does not load the native Android core; it creates a Gambatte-compatible PAL file, which you test inside RetroArch.',bgHeading:'Background colors',sp1Heading:'Sprite 1 colors',sp2Heading:'Sprite 2 colors',fourColors:'4 colors',reverseOrder:'↕ Reverse order 0↔3',monochrome:'Monochrome',currentPalette:'Current PAL file',importPal:'📂 Import PAL',saveDownload:'⬇ Save / Download',copyPal:'Copy PAL text',fileNameLabel:'File name when saving',palContentLabel:'Current PAL contents (auto-updated)',fileNote:'Use “Copy PAL text” or “Save / Download”. Save default.pal for all games, or choose a ROM to create a matching game-specific PAL filename.',bottomNote:'The decimal value is written to the PAL file. Edit R, G and B channels directly. “Invert” reverses the color; “Reverse order” swaps palette slots: 0↔3 and 1↔2.',languageButton:'العربية',color:'Color {n}',backgroundColor:'Background — color {n}',decimalTitle:'Decimal PAL value',invert:'Invert',invertTitle:'Invert this color',defaultStatus:'Default monochrome palette',defaultDetail:'No file imported yet — edit the colors, then save.',readyStatus:'Default monochrome palette',readyDetail:'Current edits are ready to save or copy.',editedStatus:'Edited: {name}',editedDetail:'Changes have not been saved yet.',unsavedStatus:'Unsaved changes',unsavedDetail:'Current edits are ready to save or copy.',reverseStatus:'Palette order reversed',importedStatus:'Current file: {name}',importedDetail:'Imported file is ready to edit and save.',importedAlert:'Imported {count} color values from {name}',notPalette:'No recognized Gambatte keys were found in this file.',readError:'Could not read the PAL file.',copied:'PAL contents copied.',copySelected:'The text is selected. Copy it with Ctrl+C.',copyFallback:'Automatic copy failed; copy the selected text manually.',monoStatus:'Monochrome — unsaved changes',cpTitle:'Color Editor',cpOld:'Old',cpNew:'New',cpCancel:'Cancel',cpApply:'Apply',cpDec:'Decimal',presetsHeading:'Game Boy Presets',presetsNote:'Apply one of the 10 classic Game Boy palettes, save your current palette as a new preset, or edit any preset into a new one.',presetNamePlaceholder:'New preset name (e.g. My Green)',presetSaveNew:'💾 Save as new preset',presetUpdate:'✓ Update preset',presetCancelEdit:'Cancel edit',presetApply:'Apply',presetEditAsNew:'Edit',presetDelete:'Delete',presetBuiltIn:'Built-in',presetCustom:'Custom',presetApplied:'Applied preset: {name}',presetSaved:'Saved preset: {name}',presetUpdated:'Updated preset: {name}',presetDeleted:'Deleted preset: {name}',presetNeedName:'Please enter a preset name first.',presetEditing:'Editing “{name}” — adjust colors or name, then update it or save as a new preset.',presetEditingBuiltIn:'Editing a copy of “{name}” — enter a new name and save as a new preset.',presetConfirmDelete:'Delete preset “{name}”?',presetsSubBuiltin:'10 classic palettes',presetsSubCustom:'Your saved presets ({count})',noCustomPresets:'No custom presets yet — save your current palette above.'}
+};
+let language='ar';
+const tr=(key,params={})=>{let s=translations[language][key]??translations.ar[key]??key;for(const [k,v] of Object.entries(params))s=s.replaceAll('{'+k+'}',String(v));return s};
+const toHex=n=>'#'+clamp(n).toString(16).padStart(6,'0').toUpperCase();
+function rgbParts(n){n=clamp(n);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255}}
+function fromRgb(r,g,b){const fix=v=>Math.max(0,Math.min(255,Math.round(Number(v)||0)));return (fix(r)<<16)|(fix(g)<<8)|fix(b)}
+function inverse(n){const c=rgbParts(n);return fromRgb(255-c.r,255-c.g,255-c.b)}
+const groups={backgroundColors:['Background0','Background1','Background2','Background3'],sprite1Colors:['Sprite%2010','Sprite%2011','Sprite%2012','Sprite%2013'],sprite2Colors:['Sprite%2020','Sprite%2021','Sprite%2022','Sprite%2023']};
+function paletteText(){return '[General]\n'+Object.keys(defaults).map(k=>k+'='+clamp(values[k])).join('\n')+'\n'}
+function updatePreview(){$('preview').value=paletteText()}
+function updateFileStatus(){const el=$('fileStatus');el.replaceChildren();const name=document.createElement('span');let title,detail;if(importedName){title=statusMode==='edited'?tr('editedStatus',{name:importedName}):tr('importedStatus',{name:importedName});detail=statusMode==='edited'?tr('editedDetail'):tr('importedDetail')}else if(statusMode==='mono'){title=tr('monoStatus');detail=tr('editedDetail')}else if(statusMode==='unsaved'){title=tr('unsavedStatus');detail=tr('unsavedDetail')}else{title=tr('defaultStatus');detail=statusMode==='ready'?tr('readyDetail'):tr('defaultDetail')}name.textContent=customStatus||title;el.append(name);const small=document.createElement('small');small.textContent=detail;el.append(small)}
+function updateRow(key){const row=document.querySelector('[data-key="'+CSS.escape(key)+'"]');if(!row)return;const val=clamp(values[key]),c=rgbParts(val);const pb=row.querySelector('.picker-btn span');if(pb)pb.style.background=toHex(val);row.querySelector('.dec').value=val;const inputs=row.querySelectorAll('.rgb input');inputs[0].value=c.r;inputs[1].value=c.g;inputs[2].value=c.b;row.querySelector('.swatch').style.background=toHex(val);}
+function flagPreviewPalettePending(){}
+function markEdited(){statusMode='edited';customStatus='';updateFileStatus();flagPreviewPalettePending()}
+function setValue(key,value){values[key]=clamp(Number(value));updateRow(key);updatePreview();markEdited()}
+function buildRows(){for(const [container,keys] of Object.entries(groups)){const root=$(container);root.replaceChildren();keys.forEach(key=>{const row=document.createElement('div');row.className='color-row';row.dataset.key=key;const left=document.createElement('div');const label=document.createElement('div');label.className='color-name';const idx=Number(key.match(/(\d+)$/)[1]);const isBg=key.startsWith('Background');label.textContent=tr(isBg?'backgroundColor':'color',{n:idx%10});const sw=document.createElement('div');sw.className='swatch';left.append(label,sw);const picker=document.createElement('button');picker.type='button';picker.className='picker-btn';picker.setAttribute('aria-label',label.textContent);picker.title=label.textContent;const pFill=document.createElement('span');picker.append(pFill);picker.addEventListener('click',()=>openColorEditor(key,label.textContent));const box=document.createElement('div');box.className='valuebox';const dec=document.createElement('input');dec.type='number';forceEnglishDigits(dec);dec.className='dec';dec.min='0';dec.max='16777215';dec.step='1';dec.title=tr('decimalTitle');dec.setAttribute('aria-label',tr('decimalTitle'));dec.addEventListener('change',()=>setValue(key,clamp(Number(dec.value))));const rgb=document.createElement('div');rgb.className='rgb';const c=rgbParts(values[key]);[['R',c.r],['G',c.g],['B',c.b]].forEach(([ch,v])=>{const wrap=document.createElement('label');wrap.className='chan';wrap.textContent=ch;const input=document.createElement('input');input.type='number';forceEnglishDigits(input);input.min='0';input.max='255';input.step='1';input.value=v;input.setAttribute('aria-label',ch);wrap.append(input);input.addEventListener('change',()=>{const all=rgb.querySelectorAll('input');setValue(key,fromRgb(all[0].value,all[1].value,all[2].value))});rgb.append(wrap)});box.append(dec,rgb);const inv=document.createElement('button');inv.type='button';inv.className='btn pink';inv.textContent=tr('invert');inv.title=tr('invertTitle');inv.addEventListener('click',()=>setValue(key,inverse(values[key])));row.append(left,picker,box,inv);root.append(row);updateRow(key)})}updatePreview()}
+function setTab(id){document.querySelectorAll('.tab').forEach(btn=>btn.setAttribute('aria-selected',String(btn.dataset.tab===id)));document.querySelectorAll('.panel[role="tabpanel"]').forEach(panel=>panel.classList.toggle('active',panel.id===id))}
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>setTab(btn.dataset.tab)));
+function resetGroup(keys){keys.forEach(k=>values[k]=defaults[k]);keys.forEach(updateRow);updatePreview();statusMode='mono';customStatus='';updateFileStatus();flagPreviewPalettePending()}
+function reverseOrder(keys){const old=keys.map(k=>values[k]);keys.forEach((k,i)=>values[k]=old[old.length-1-i]);keys.forEach(updateRow);updatePreview();statusMode='unsaved';customStatus=tr('reverseStatus');updateFileStatus();flagPreviewPalettePending()}
+$('monoBg').addEventListener('click',()=>resetGroup(groups.backgroundColors));$('monoSp1').addEventListener('click',()=>resetGroup(groups.sprite1Colors));$('monoSp2').addEventListener('click',()=>resetGroup(groups.sprite2Colors));$('reverseBg').addEventListener('click',()=>reverseOrder(groups.backgroundColors));$('reverseSp1').addEventListener('click',()=>reverseOrder(groups.sprite1Colors));$('reverseSp2').addEventListener('click',()=>reverseOrder(groups.sprite2Colors));
+$('importButton').addEventListener('click',()=>$('importFile').click());
+$('importFile').addEventListener('change',async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;try{const text=await file.text();let count=0;for(const key of Object.keys(defaults)){const escaped=key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const m=text.match(new RegExp('(?:^|\\n)\\s*'+escaped+'\\s*=\\s*(\\d+)','i'));if(m){values[key]=clamp(Number(m[1]));count++}}if(!count){alert(tr('notPalette'));return}importedName=file.name;statusMode='imported';customStatus='';$('fileName').value=file.name.toLowerCase().endsWith('.pal')?file.name:file.name+'.pal';buildRows();updateFileStatus();flagPreviewPalettePending();alert(tr('importedAlert',{count,name:file.name}));setTab('tab-file')}catch(err){alert(tr('readError'))}finally{e.target.value=''}});
+$('download').addEventListener('click',()=>{let name=$('fileName').value.trim()||'default.pal';name=name.replace(/[\\/:*?"<>|]/g,'_');if(!/\.pal$/i.test(name))name+='.pal';const blob=new Blob([paletteText()],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);importedName=name;statusMode='imported';customStatus=language==='ar'?'تم تجهيز '+name+' للتنزيل':'Ready to download: '+name;updateFileStatus()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(paletteText());alert(tr('copied'))}catch(e){$('preview').focus();$('preview').select();try{document.execCommand('copy');alert(tr('copied'))}catch(_){alert(tr('copyFallback'))}}});
+function applyLanguage(){const dict=translations[language];document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';$('appTitle').textContent=dict.title;$('subtitle').textContent=dict.subtitle;$('langToggle').textContent=dict.languageButton;$('langToggle').title=language==='ar'?'Switch language to English':'تغيير اللغة إلى العربية';document.querySelectorAll('[data-i18n]').forEach(el=>{const key=el.dataset.i18n;if(dict[key])el.textContent=dict[key]});$('bottomNote').textContent=dict.bottomNote;buildRows();updateFileStatus();if(typeof renderPresets==='function')renderPresets()}
+$('langToggle').addEventListener('click',()=>{language=language==='ar'?'en':'ar';applyLanguage()});
+// Gambatte-compatible offline PAL export. ROM selection here reads the filename only.
+$('chooseRomName').addEventListener('click',()=>$('romNameInput').click());
+$('romNameInput').addEventListener('change',e=>{
+  const file=e.target.files&&e.target.files[0];
+  if(!file)return;
+  const base=file.name.replace(/\.(gbc|gb|dmg)$/i,'');
+  $('fileName').value=base+'.pal';
+  $('romNameStatus').textContent=(language==='ar'?'اسم ROM المختار: ':'ROM filename: ')+file.name+' → '+base+'.pal';
+  e.target.value='';
+});
+$('setDefaultName').addEventListener('click',()=>{
+  $('fileName').value='default.pal';
+  $('romNameStatus').textContent=language==='ar'?'سيُستخدم هذا الملف كالباليت الافتراضي لكل ألعاب Gambatte.':'This will be the global default palette for Gambatte.';
+});
+
+// Internal custom color editor (replaces native browser/WebView color picker)
+const CP_PRESETS=[
+  '#FFFFFF','#AAAAAA','#555555','#000000','#E0F8D0','#88C070','#346856','#081820',
+  '#9BBC0F','#8BAC0F','#306230','#0F380F','#FF5555','#FFAA00','#46E5F2','#FF73C8'
+];
+let cpKey=null,cpH=0,cpS=0,cpV=1,cpOldVal=0,cpDragging=false;
+const cpModal=$('colorModal'),cpSv=$('cpSv'),cpCtx=cpSv.getContext('2d');
+const cpCursor=$('cpCursor'),cpHue=$('cpHue'),cpR=$('cpR'),cpG=$('cpG'),cpB=$('cpB');
+const cpRN=$('cpRN'),cpGN=$('cpGN'),cpBN=$('cpBN'),cpHex=$('cpHex'),cpDec=$('cpDec');
+[cpRN,cpGN,cpBN,cpDec].forEach(forceEnglishDigits);
+(function(){
+  const box=$('cpPresets');
+  CP_PRESETS.forEach(hex=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='cp-preset';b.style.background=hex;b.title=hex;b.setAttribute('aria-label',hex);
+    b.addEventListener('click',()=>cpSetRgb(parseInt(hex.slice(1),16)));
+    box.append(b);
+  });
+})();
+function rgbToHsv(r,g,b){
+  r/=255;g/=255;b/=255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+  let h=0,s=max===0?0:d/max,v=max;
+  if(d!==0){
+    if(max===r)h=((g-b)/d+(g<b?6:0));
+    else if(max===g)h=((b-r)/d+2);
+    else h=((r-g)/d+4);
+    h*=60;
+  }
+  return {h,s,v};
+}
+function hsvToRgb(h,s,v){
+  h=((h%360)+360)%360;
+  const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}
+  else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
+  return {r:Math.round((r+m)*255),g:Math.round((g+m)*255),b:Math.round((b+m)*255)};
+}
+function cpDrawSv(){
+  const w=cpSv.width,h=cpSv.height;
+  cpCtx.clearRect(0,0,w,h);
+  const base=hsvToRgb(cpH,1,1);
+  cpCtx.fillStyle='rgb('+base.r+','+base.g+','+base.b+')';
+  cpCtx.fillRect(0,0,w,h);
+  const wg=cpCtx.createLinearGradient(0,0,w,0);
+  wg.addColorStop(0,'#fff');wg.addColorStop(1,'rgba(255,255,255,0)');
+  cpCtx.fillStyle=wg;cpCtx.fillRect(0,0,w,h);
+  const bg=cpCtx.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'rgba(0,0,0,0)');bg.addColorStop(1,'#000');
+  cpCtx.fillStyle=bg;cpCtx.fillRect(0,0,w,h);
+}
+function cpSyncSlidersBg(r,g,b){
+  cpR.style.background='linear-gradient(to right,rgb(0,'+g+','+b+'),rgb(255,'+g+','+b+'))';
+  cpG.style.background='linear-gradient(to right,rgb('+r+',0,'+b+'),rgb('+r+',255,'+b+'))';
+  cpB.style.background='linear-gradient(to right,rgb('+r+','+g+',0),rgb('+r+','+g+',255))';
+}
+function cpRender(){
+  const {r,g,b}=hsvToRgb(cpH,cpS,cpV);
+  const num=fromRgb(r,g,b),hex=toHex(num);
+  cpDrawSv();
+  cpCursor.style.left=(cpS*100)+'%';
+  cpCursor.style.top=((1-cpV)*100)+'%';
+  cpCursor.style.background=hex;
+  cpHue.value=Math.round(cpH);
+  cpR.value=r;cpG.value=g;cpB.value=b;
+  if(document.activeElement!==cpRN)cpRN.value=r;
+  if(document.activeElement!==cpGN)cpGN.value=g;
+  if(document.activeElement!==cpBN)cpBN.value=b;
+  if(document.activeElement!==cpHex)cpHex.value=hex;
+  if(document.activeElement!==cpDec)cpDec.value=num;
+  cpSyncSlidersBg(r,g,b);
+  const nEl=$('cpNew');nEl.style.background=hex;
+  nEl.style.color=(0.299*r+0.587*g+0.114*b)>140?'#0a101c':'#ffffff';
+  nEl.style.textShadow=(0.299*r+0.587*g+0.114*b)>140?'none':'0 1px 2px #000';
+}
+function cpSetRgb(num){
+  const c=rgbParts(clamp(num)),hsv=rgbToHsv(c.r,c.g,c.b);
+  if(hsv.s>0)cpH=hsv.h;
+  cpS=hsv.s;cpV=hsv.v;
+  cpRender();
+}
+function openColorEditor(key,labelText){
+  cpKey=key;cpOldVal=clamp(values[key]);
+  $('cpTitle').textContent=tr('cpTitle')+(labelText?' — '+labelText:'');
+  $('cpOld').textContent=tr('cpOld');
+  $('cpNew').textContent=tr('cpNew');
+  $('cpCancel').textContent=tr('cpCancel');
+  $('cpApply').textContent=tr('cpApply');
+  $('cpDecLabel').textContent=tr('cpDec');
+  const oc=rgbParts(cpOldVal),oEl=$('cpOld');
+  oEl.style.background=toHex(cpOldVal);
+  oEl.style.color=(0.299*oc.r+0.587*oc.g+0.114*oc.b)>140?'#0a101c':'#ffffff';
+  oEl.style.textShadow=(0.299*oc.r+0.587*oc.g+0.114*oc.b)>140?'none':'0 1px 2px #000';
+  cpSetRgb(cpOldVal);
+  cpModal.classList.add('open');
+}
+function closeColorEditor(){cpModal.classList.remove('open');cpKey=null;cpDragging=false}
+function cpUpdateFromPointer(ev){
+  const rect=cpSv.getBoundingClientRect();
+  const x=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width));
+  const y=Math.max(0,Math.min(1,(ev.clientY-rect.top)/rect.height));
+  cpS=x;cpV=1-y;
+  cpRender();
+}
+const cpSvWrap=$('cpSvWrap');
+cpSvWrap.addEventListener('pointerdown',e=>{cpDragging=true;try{cpSvWrap.setPointerCapture(e.pointerId)}catch(_){}cpUpdateFromPointer(e)});
+cpSvWrap.addEventListener('pointermove',e=>{if(cpDragging)cpUpdateFromPointer(e)});
+cpSvWrap.addEventListener('pointerup',()=>{cpDragging=false});
+cpSvWrap.addEventListener('pointercancel',()=>{cpDragging=false});
+cpHue.addEventListener('input',()=>{cpH=Number(cpHue.value)||0;cpRender()});
+[cpR,cpG,cpB].forEach(el=>el.addEventListener('input',()=>cpSetRgb(fromRgb(cpR.value,cpG.value,cpB.value))));
+[cpRN,cpGN,cpBN].forEach(el=>el.addEventListener('input',()=>cpSetRgb(fromRgb(cpRN.value,cpGN.value,cpBN.value))));
+cpHex.addEventListener('input',()=>{
+  const v=cpHex.value.trim().replace(/^#/,'');
+  if(/^[0-9a-fA-F]{6}$/.test(v))cpSetRgb(parseInt(v,16));
+  else if(/^[0-9a-fA-F]{3}$/.test(v))cpSetRgb(parseInt(v.split('').map(c=>c+c).join(''),16));
+});
+cpDec.addEventListener('input',()=>{
+  const n=Number(asciiDigits(cpDec.value));
+  if(Number.isFinite(n))cpSetRgb(clamp(n));
+});
+$('cpCancel').addEventListener('click',closeColorEditor);
+$('cpClose').addEventListener('click',closeColorEditor);
+cpModal.addEventListener('click',e=>{if(e.target===cpModal)closeColorEditor()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cpModal.classList.contains('open'))closeColorEditor()});
+$('cpApply').addEventListener('click',()=>{
+  if(cpKey!=null){const {r,g,b}=hsvToRgb(cpH,cpS,cpV);setValue(cpKey,fromRgb(r,g,b));}
+  closeColorEditor();
+});
+
+// Classic Game Boy presets (10 famous palettes) + custom user presets saved in localStorage
+const PRESETS_STORAGE_KEY='pal_editor_custom_presets_v1';
+const rgbHex=hex=>parseInt(hex.replace('#',''),16);
+const makeUniformPalette=cols=>({
+  Background0:rgbHex(cols[0]),Background1:rgbHex(cols[1]),Background2:rgbHex(cols[2]),Background3:rgbHex(cols[3]),
+  'Sprite%2010':rgbHex(cols[0]),'Sprite%2011':rgbHex(cols[1]),'Sprite%2012':rgbHex(cols[2]),'Sprite%2013':rgbHex(cols[3]),
+  'Sprite%2020':rgbHex(cols[0]),'Sprite%2021':rgbHex(cols[1]),'Sprite%2022':rgbHex(cols[2]),'Sprite%2023':rgbHex(cols[3])
+});
+const BUILTIN_PRESETS=[
+  {id:'dmg-green',ar:'DMG أخضر كلاسيكي',en:'DMG Classic Green',values:makeUniformPalette(['#9BBC0F','#8BAC0F','#306230','#0F380F'])},
+  {id:'dmg-olive',ar:'جيم بوي أخضر زيتوني',en:'DMG Olive LCD',values:makeUniformPalette(['#E0F8D0','#88C070','#346856','#081820'])},
+  {id:'gb-pocket',ar:'جيم بوي بوكيت',en:'Game Boy Pocket',values:makeUniformPalette(['#C4CFA1','#8B956D','#4D533C','#1F1F1F'])},
+  {id:'monochrome',ar:'مونوكروم أبيض وأسود',en:'Classic Monochrome',values:makeUniformPalette(['#FFFFFF','#AAAAAA','#555555','#000000'])},
+  {id:'gb-light',ar:'جيم بوي لايت',en:'Game Boy Light',values:makeUniformPalette(['#8AD6C2','#59A899','#2C6B63','#0B2B28'])},
+  {id:'sgb-classic',ar:'سوبر جيم بوي',en:'Super Game Boy',values:makeUniformPalette(['#F7E7C6','#D68E49','#A63725','#331E50'])},
+  {id:'sepia',ar:'سيبيا كلاسيكي',en:'Vintage Sepia',values:makeUniformPalette(['#F5E6C8','#C69C6D','#7A4F2B','#2B1B12'])},
+  {id:'ice-blue',ar:'أزرق جليدي',en:'Ice Blue LCD',values:makeUniformPalette(['#E0F0FF','#79AEE8','#2C5AA0','#0B1A33'])},
+  {id:'virtual-boy',ar:'أحمر ريترو',en:'Virtual Boy Red',values:makeUniformPalette(['#FF3333','#AA0000','#550000','#000000'])},
+  {id:'amber',ar:'كهرماني CRT',en:'Amber CRT',values:makeUniformPalette(['#FFE082','#E09F3E','#8B4513','#1C0D02'])}
+];
+let customPresets=[];
+let editingPresetId=null;
+let editingBuiltInName=null;
+
+function loadCustomPresets(){
+  try{
+    const raw=localStorage.getItem(PRESETS_STORAGE_KEY);
+    if(!raw)return [];
+    const parsed=JSON.parse(raw);
+    if(!Array.isArray(parsed))return [];
+    return parsed.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&p.values&&typeof p.values==='object');
+  }catch(_){return []}
+}
+function persistCustomPresets(){
+  try{localStorage.setItem(PRESETS_STORAGE_KEY,JSON.stringify(customPresets))}catch(_){}
+}
+function currentValuesCopy(){
+  const out={};
+  Object.keys(defaults).forEach(k=>{out[k]=clamp(values[k])});
+  return out;
+}
+function applyPresetValues(pValues,label){
+  Object.keys(defaults).forEach(k=>{
+    if(pValues[k]!=null)values[k]=clamp(Number(pValues[k]));
+  });
+  buildRows();
+  statusMode='unsaved';
+  customStatus=tr('presetApplied',{name:label});
+  updateFileStatus();
+}
+function resetPresetEditState(){
+  editingPresetId=null;
+  editingBuiltInName=null;
+  $('presetNameInput').value='';
+  $('savePresetBtn').textContent=tr('presetSaveNew');
+  $('cancelPresetEditBtn').style.display='none';
+  const note=$('presetEditNote');
+  note.textContent='';
+  note.classList.remove('show');
+}
+function makePresetCard(preset,isCustom){
+  const label=isCustom?preset.name:(language==='ar'?preset.ar:preset.en);
+  const card=document.createElement('div');
+  card.className='preset-item'+(isCustom?' custom':'');
+
+  const top=document.createElement('div');
+  top.className='preset-top';
+  const nameEl=document.createElement('div');
+  nameEl.className='preset-name';
+  nameEl.textContent=label;
+  nameEl.title=label;
+  const tag=document.createElement('span');
+  tag.className='preset-tag';
+  tag.textContent=tr(isCustom?'presetCustom':'presetBuiltIn');
+  top.append(nameEl,tag);
+
+  const sw=document.createElement('div');
+  sw.className='preset-swatches';
+  ['Background0','Background1','Background2','Background3'].forEach(k=>{
+    const s=document.createElement('span');
+    s.style.background=toHex(preset.values[k]??0);
+    sw.append(s);
+  });
+
+  const actions=document.createElement('div');
+  actions.className='preset-actions';
+  const applyBtn=document.createElement('button');
+  applyBtn.type='button';
+  applyBtn.className='btn';
+  applyBtn.textContent=tr('presetApply');
+  applyBtn.addEventListener('click',()=>applyPresetValues(preset.values,label));
+
+  const editBtn=document.createElement('button');
+  editBtn.type='button';
+  editBtn.className='btn ghost';
+  editBtn.textContent=tr('presetEditAsNew');
+  editBtn.addEventListener('click',()=>{
+    applyPresetValues(preset.values,label);
+    const note=$('presetEditNote');
+    if(isCustom){
+      editingPresetId=preset.id;
+      editingBuiltInName=null;
+      $('presetNameInput').value=preset.name;
+      $('savePresetBtn').textContent=tr('presetUpdate');
+      note.textContent=tr('presetEditing',{name:preset.name});
+    }else{
+      editingPresetId=null;
+      editingBuiltInName=label;
+      $('presetNameInput').value=label+(language==='ar'?' (معدل)':' (Custom)');
+      $('savePresetBtn').textContent=tr('presetSaveNew');
+      note.textContent=tr('presetEditingBuiltIn',{name:label});
+    }
+    $('cancelPresetEditBtn').style.display='';
+    note.classList.add('show');
+    $('presetNameInput').focus();
+  });
+
+  actions.append(applyBtn,editBtn);
+  if(isCustom){
+    const delBtn=document.createElement('button');
+    delBtn.type='button';
+    delBtn.className='btn pink';
+    delBtn.textContent=tr('presetDelete');
+    delBtn.addEventListener('click',()=>{
+      if(!confirm(tr('presetConfirmDelete',{name:preset.name})))return;
+      customPresets=customPresets.filter(p=>p.id!==preset.id);
+      persistCustomPresets();
+      if(editingPresetId===preset.id)resetPresetEditState();
+      customStatus=tr('presetDeleted',{name:preset.name});
+      updateFileStatus();
+      renderPresets();
+    });
+    actions.append(delBtn);
+  }
+  card.append(top,sw,actions);
+  return card;
+}
+function renderPresets(){
+  if(!$('builtinPresetsGrid'))return;
+  $('presetNameInput').placeholder=tr('presetNamePlaceholder');
+  $('savePresetBtn').textContent=editingPresetId?tr('presetUpdate'):tr('presetSaveNew');
+  $('cancelPresetEditBtn').textContent=tr('presetCancelEdit');
+  if(editingPresetId){
+    const found=customPresets.find(p=>p.id===editingPresetId);
+    if(found){
+      $('presetEditNote').textContent=tr('presetEditing',{name:found.name});
+      $('presetEditNote').classList.add('show');
+    }
+  }else if(editingBuiltInName){
+    $('presetEditNote').textContent=tr('presetEditingBuiltIn',{name:editingBuiltInName});
+    $('presetEditNote').classList.add('show');
+  }
+  $('customPresetsLabel').textContent=tr('presetsSubCustom',{count:customPresets.length});
+  const cGrid=$('customPresetsGrid');
+  cGrid.replaceChildren();
+  if(!customPresets.length){
+    const empty=document.createElement('div');
+    empty.className='subtle';
+    empty.textContent=tr('noCustomPresets');
+    cGrid.append(empty);
+  }else{
+    customPresets.forEach(p=>cGrid.append(makePresetCard(p,true)));
+  }
+  const pill=$('presetsCountPill');if(pill)pill.textContent=customPresets.length?(BUILTIN_PRESETS.length+'+'+customPresets.length):String(BUILTIN_PRESETS.length);
+  $('builtinPresetsLabel').textContent=tr('presetsSubBuiltin');
+  const bGrid=$('builtinPresetsGrid');
+  bGrid.replaceChildren();
+  BUILTIN_PRESETS.forEach(p=>bGrid.append(makePresetCard(p,false)));
+}
+$('savePresetBtn').addEventListener('click',()=>{
+  const name=$('presetNameInput').value.trim();
+  if(!name){
+    alert(tr('presetNeedName'));
+    $('presetNameInput').focus();
+    return;
+  }
+  const snap=currentValuesCopy();
+  if(editingPresetId){
+    const target=customPresets.find(p=>p.id===editingPresetId);
+    if(target){
+      target.name=name;
+      target.values=snap;
+      persistCustomPresets();
+      resetPresetEditState();
+      customStatus=tr('presetUpdated',{name});
+      updateFileStatus();
+      renderPresets();
+      return;
+    }
+  }
+  const newPreset={id:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),name,values:snap};
+  customPresets.unshift(newPreset);
+  persistCustomPresets();
+  resetPresetEditState();
+  customStatus=tr('presetSaved',{name});
+  updateFileStatus();
+  renderPresets();
+});
+$('cancelPresetEditBtn').addEventListener('click',resetPresetEditState);
+customPresets=loadCustomPresets();
+
+buildRows();updateFileStatus();applyLanguage();
+</script>
+</body>
+</html>

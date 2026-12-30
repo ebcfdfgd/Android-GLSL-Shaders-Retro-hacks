@@ -28,20 +28,20 @@ html[dir="ltr"] .color-row{direction:ltr}html[dir="ltr"] .color-name{text-align:
 @media(max-width:430px){.picker-btn{width:32px;height:32px}}
 @media(max-width:340px){.picker-btn{width:28px;height:28px}}
 @media(orientation:landscape) and (max-height:520px){.picker-btn{height:30px}}
-.cp-backdrop{position:fixed;inset:0;z-index:999;background:rgba(4,8,16,.78);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:12px}
+.cp-backdrop{position:fixed;inset:0;z-index:999;background:rgba(4,8,16,.78);display:none;align-items:center;justify-content:center;padding:12px}
 .cp-backdrop.open{display:flex}
-.cp-dialog{width:min(360px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--cyan);border-radius:14px;padding:12px;box-shadow:0 18px 48px rgba(0,0,0,.6);display:grid;gap:9px;-webkit-user-select:none;user-select:none}
+.cp-dialog{width:min(360px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--cyan);border-radius:14px;padding:12px;display:grid;gap:9px;-webkit-user-select:none;user-select:none}
 .cp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cp-head h3{margin:0;color:var(--gold);font-size:15px}
 .cp-close{border:1px solid var(--line);background:#101827;color:var(--text);border-radius:8px;min-width:32px;height:32px;cursor:pointer;font-size:15px;font-weight:800}
 .cp-preview{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:9px;overflow:hidden;height:36px}
-.cp-preview div{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;text-shadow:0 1px 2px #000}
+.cp-preview div{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;}
 .cp-sv-wrap{position:relative;width:100%;aspect-ratio:16/10;border-radius:10px;overflow:hidden;border:1px solid var(--line);touch-action:none;cursor:crosshair}
 .cp-sv-wrap canvas{display:block;width:100%;height:100%}
-.cp-cursor{position:absolute;width:18px;height:18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #000,0 2px 6px rgba(0,0,0,.6);transform:translate(-50%,-50%);pointer-events:none}
+.cp-cursor{position:absolute;width:18px;height:18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #000;transform:translate(-50%,-50%);pointer-events:none}
 .cp-hue-wrap{display:grid;gap:3px}
 .cp-hue{width:100%;height:18px;-webkit-appearance:none;appearance:none;border-radius:999px;border:1px solid var(--line);background:linear-gradient(to right,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%);outline:none;cursor:pointer}
-.cp-hue::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #000;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.cp-hue::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #000;box-shadow:none}
 .cp-sliders{display:grid;gap:6px;direction:ltr}
 .cp-srow{display:grid;grid-template-columns:18px 1fr 52px;align-items:center;gap:7px;font:700 12px ui-monospace,Consolas,monospace;color:var(--muted)}
 .cp-srow input[type=range]{width:100%;height:8px;-webkit-appearance:none;appearance:none;border-radius:999px;outline:none;cursor:pointer}
@@ -60,7 +60,7 @@ html[dir="ltr"] .color-row{direction:ltr}html[dir="ltr"] .color-name{text-align:
 .presets-summary::-webkit-details-marker{display:none}
 .presets-summary-title{color:var(--gold);font-size:13px;font-weight:800}
 .presets-summary-meta{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.presets-chevron{color:var(--cyan);font-size:14px;line-height:1;transition:transform .2s ease;display:inline-block}
+.presets-chevron{color:var(--cyan);font-size:14px;line-height:1;display:inline-block}
 .presets-details[open] .presets-chevron{transform:rotate(180deg)}
 .presets-details[open] .presets-summary{border-bottom:1px solid var(--line)}
 .presets-body{padding:8px 10px 10px}
@@ -274,18 +274,29 @@ function hsvToRgb(h,s,v){
   else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
   return {r:Math.round((r+m)*255),g:Math.round((g+m)*255),b:Math.round((b+m)*255)};
 }
+let cpLastHue=-1,cpSvOverlay=null;
+function cpEnsureOverlay(w,h){
+  if(cpSvOverlay&&cpSvOverlay.width===w&&cpSvOverlay.height===h)return;
+  cpSvOverlay=document.createElement('canvas');
+  cpSvOverlay.width=w;cpSvOverlay.height=h;
+  const octx=cpSvOverlay.getContext('2d');
+  const wg=octx.createLinearGradient(0,0,w,0);
+  wg.addColorStop(0,'#fff');wg.addColorStop(1,'rgba(255,255,255,0)');
+  octx.fillStyle=wg;octx.fillRect(0,0,w,h);
+  const bg=octx.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'rgba(0,0,0,0)');bg.addColorStop(1,'#000');
+  octx.fillStyle=bg;octx.fillRect(0,0,w,h);
+}
 function cpDrawSv(){
+  const hRounded=Math.round(cpH);
+  if(cpLastHue===hRounded)return;
+  cpLastHue=hRounded;
   const w=cpSv.width,h=cpSv.height;
-  cpCtx.clearRect(0,0,w,h);
-  const base=hsvToRgb(cpH,1,1);
+  cpEnsureOverlay(w,h);
+  const base=hsvToRgb(hRounded,1,1);
   cpCtx.fillStyle='rgb('+base.r+','+base.g+','+base.b+')';
   cpCtx.fillRect(0,0,w,h);
-  const wg=cpCtx.createLinearGradient(0,0,w,0);
-  wg.addColorStop(0,'#fff');wg.addColorStop(1,'rgba(255,255,255,0)');
-  cpCtx.fillStyle=wg;cpCtx.fillRect(0,0,w,h);
-  const bg=cpCtx.createLinearGradient(0,0,0,h);
-  bg.addColorStop(0,'rgba(0,0,0,0)');bg.addColorStop(1,'#000');
-  cpCtx.fillStyle=bg;cpCtx.fillRect(0,0,w,h);
+  cpCtx.drawImage(cpSvOverlay,0,0);
 }
 function cpSyncSlidersBg(r,g,b){
   cpR.style.background='linear-gradient(to right,rgb(0,'+g+','+b+'),rgb(255,'+g+','+b+'))';
@@ -309,8 +320,7 @@ function cpRender(){
   cpSyncSlidersBg(r,g,b);
   const nEl=$('cpNew');nEl.style.background=hex;
   nEl.style.color=(0.299*r+0.587*g+0.114*b)>140?'#0a101c':'#ffffff';
-  nEl.style.textShadow=(0.299*r+0.587*g+0.114*b)>140?'none':'0 1px 2px #000';
-}
+  }
 function cpSetRgb(num){
   const c=rgbParts(clamp(num)),hsv=rgbToHsv(c.r,c.g,c.b);
   if(hsv.s>0)cpH=hsv.h;
@@ -328,8 +338,7 @@ function openColorEditor(key,labelText){
   const oc=rgbParts(cpOldVal),oEl=$('cpOld');
   oEl.style.background=toHex(cpOldVal);
   oEl.style.color=(0.299*oc.r+0.587*oc.g+0.114*oc.b)>140?'#0a101c':'#ffffff';
-  oEl.style.textShadow=(0.299*oc.r+0.587*oc.g+0.114*oc.b)>140?'none':'0 1px 2px #000';
-  cpSetRgb(cpOldVal);
+    cpSetRgb(cpOldVal);
   cpModal.classList.add('open');
 }
 function closeColorEditor(){cpModal.classList.remove('open');cpKey=null;cpDragging=false}
@@ -567,7 +576,7 @@ $('savePresetBtn').addEventListener('click',()=>{
 $('cancelPresetEditBtn').addEventListener('click',resetPresetEditState);
 customPresets=loadCustomPresets();
 
-buildRows();updateFileStatus();applyLanguage();
+applyLanguage();
 </script>
 </body>
 </html>
